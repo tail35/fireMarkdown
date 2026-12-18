@@ -32,26 +32,31 @@ html, body { height: 100%; }
 body { font-family: var(--font-ui); font-size: 13px; color: var(--text); background: var(--bg); overflow: hidden; }
 .app { height: 100vh; display: flex; flex-direction: column; }
 
-/* 标题栏 */
-.titlebar { height: 38px; flex: none; background: var(--titlebar); border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; padding-left: 12px; user-select: none; }
-.app-icon { width: 18px; height: 18px; margin-right: 9px; }
-.app-name { font-weight: 600; font-size: 12.5px; letter-spacing: .2px; }
-.doc-title { margin-left: 14px; color: var(--text-muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
-.doc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
-.win-controls { margin-left: auto; height: 100%; display: flex; }
-.win-btn { width: 44px; height: 100%; display: grid; place-items: center; color: var(--text-muted); background: none; border: 0; }
+/* 第 1 层：自绘标题栏（无系统标题栏），中间完全留白做拖动区 */
+.titlebar { height: 38px; flex: none; background: var(--titlebar); border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; user-select: none; }
+.hamburger-wrap { position: relative; flex: none; height: 100%; }
+.hamburger { width: 46px; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--text); cursor: pointer; }
+.hamburger:hover, .hamburger-wrap.open .hamburger { background: var(--bg-hover); }
+.hamburger svg { width: 15px; height: 15px; }
+.titlebar-drag { flex: 1; height: 100%; cursor: default; }
+.win-controls { height: 100%; display: flex; flex: none; }
+.win-btn { width: 44px; height: 100%; display: grid; place-items: center; color: var(--text-muted); background: none; border: 0; cursor: pointer; }
 .win-btn:hover { background: var(--bg-hover); }
 .win-btn.close:hover { background: #c42b1c; color: #fff; }
 .win-btn svg { width: 11px; height: 11px; }
 
-/* 菜单栏 */
-.menubar { height: 30px; flex: none; display: flex; align-items: center; padding: 0 6px; background: var(--bg); border-bottom: 1px solid var(--border-soft); user-select: none; }
-.menu-root { position: relative; }
-.menu-label { padding: 5px 11px; border-radius: 5px; cursor: default; font-size: 12.5px; }
-.menu-label:hover, .menu-root.open .menu-label { background: var(--bg-hover); }
-.menu-label u { text-decoration: none; }
-.menu-pop { display: none; position: absolute; top: 27px; left: 0; min-width: 250px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 5px; z-index: 50; }
-.menu-root.open .menu-pop { display: block; }
+/* 汉堡菜单：一级 6 组 → 必须点击才展开二级子菜单 */
+.ham-menu { display: none; position: absolute; top: 38px; left: 0; width: 176px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 5px; z-index: 55; }
+.hamburger-wrap.open .ham-menu { display: block; }
+.ham-group { position: relative; }
+.ham-group-label { display: flex; align-items: center; height: 29px; padding: 0 9px; border-radius: 5px; cursor: pointer; font-size: 12.5px; gap: 10px; }
+.ham-group-label:hover { background: var(--bg-hover); }
+.ham-group.open .ham-group-label { background: var(--accent-soft); color: var(--accent-text); }
+.ham-group-label[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 100%; top: 2px; margin-left: 8px; background: #24292f; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 5px; white-space: nowrap; z-index: 60; pointer-events: none; }
+.ham-group.open .ham-group-label[data-tip]:hover::after { display: none; }
+.ham-arrow { margin-left: auto; color: var(--text-faint); font-size: 11px; }
+.submenu { display: none; position: absolute; top: -6px; left: 100%; margin-left: 2px; min-width: 250px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 5px; z-index: 56; }
+.ham-group.open .submenu { display: block; }
 .menu-item { display: flex; align-items: center; height: 29px; padding: 0 9px; border-radius: 5px; cursor: default; gap: 10px; white-space: nowrap; }
 .menu-item:hover { background: var(--accent); color: #fff; }
 .menu-item:hover .mi-key, .menu-item:hover .submenu-arrow { color: rgba(255,255,255,.8); }
@@ -93,6 +98,20 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
 .toc-item.h3 { padding-left: 34px; font-size: 11.5px; }
 .toc-item .num { width: 16px; height: 16px; flex: none; margin-right: 6px; border-radius: 4px; background: var(--bg-active); display: grid; place-items: center; font-size: 9px; color: var(--text-muted); }
 .sidebar-foot { flex: none; border-top: 1px solid var(--border-soft); padding: 10px 12px; font-size: 11px; color: var(--text-faint); line-height: 1.7; }
+/* 左侧面板：Project / Outline 双 tab 共用一列 */
+.side-tabs { display: flex; flex: none; border-bottom: 1px solid var(--border-soft); }
+.side-tab { flex: 1; padding: 9px 6px; text-align: center; font-size: 11.5px; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; user-select: none; }
+.side-tab:hover { background: var(--bg-hover); }
+.side-tab.active { color: var(--accent-text); border-bottom-color: var(--accent); background: var(--bg-hover); }
+.side-pane { display: none; flex: 1; min-height: 0; overflow-y: auto; flex-direction: column; }
+.side-pane.active { display: flex; }
+.ptree { padding: 8px 6px; font-size: 12px; }
+.ptree-row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; color: var(--text-muted); }
+.ptree-row:hover { background: var(--bg-hover); color: var(--text); }
+.ptree-row.active { background: var(--accent-soft); color: var(--accent-text); }
+.ptree-row .ico { width: 14px; flex: none; text-align: center; color: var(--text-faint); font-size: 11px; }
+.ptree-row.d1 { padding-left: 22px; }
+.ptree-row.d2 { padding-left: 38px; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-subtle); }
 .tabbar { height: 35px; flex: none; display: flex; align-items: stretch; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
 .tab { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-right: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: 12px; min-width: 150px; }
@@ -296,21 +315,13 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
 <body>
 <div class="app">
 
-  <!-- 标题栏 -->
+  <!-- 第 1 层：自绘标题栏（无系统标题栏）；中间完全留白做拖动区 -->
   <div class="titlebar">
-    <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="#2f6feb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
-    <span class="app-name">FireMarkdown <span style="font-weight:400;color:var(--text-muted)">烈火Markdown</span></span>
-    <span class="doc-title"><span class="doc-dot"></span> 实时通信架构设计.md — 已保存</span>
-    <div class="win-controls">
-      <button class="win-btn"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.1"/></svg></button>
-      <button class="win-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button>
-      <button class="win-btn close"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.1"/></svg></button>
-    </div>
-  </div>
-
-  <!-- 菜单栏 -->
-  <div class="menubar" id="menubar">
-    <div class="menu-root"><div class="menu-label"><u>F</u>ile</div><div class="menu-pop">
+    <div class="hamburger-wrap" id="hamburgerWrap">
+      <button class="hamburger" id="hamburger" title="菜单"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+<div class="ham-menu" id="hamMenu">
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">File<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item" data-act="新建"><span class="mi-icon">＋</span><span class="mi-text">新建</span><span class="mi-key">Ctrl+N</span></div>
       <div class="menu-item" data-act="打开"><span class="mi-icon">📂</span><span class="mi-text">打开文件…</span><span class="mi-key">Ctrl+O</span></div>
       <div class="menu-item"><span class="mi-icon">◷</span><span class="mi-text">打开最近的文件</span><span class="submenu-arrow">▸</span></div>
@@ -325,8 +336,10 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
       <div class="menu-item" data-act="设置"><span class="mi-icon">⚙</span><span class="mi-text">设置…</span><span class="mi-key">Ctrl+,</span></div>
       <div class="menu-sep"></div>
       <div class="menu-item" data-act="退出"><span class="mi-icon"></span><span class="mi-text">退出</span><span class="mi-key">Alt+F4</span></div>
-    </div></div>
-    <div class="menu-root"><div class="menu-label"><u>E</u>dit</div><div class="menu-pop">
+        </div>
+      </div>
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">Edit<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item"><span class="mi-icon">↶</span><span class="mi-text">撤销（按词分组）</span><span class="mi-key">Ctrl+Z</span></div>
       <div class="menu-item"><span class="mi-icon">↷</span><span class="mi-text">重做</span><span class="mi-key">Ctrl+Y</span></div>
       <div class="menu-sep"></div>
@@ -335,8 +348,10 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
       <div class="menu-item" data-act="替换"><span class="mi-icon">⇄</span><span class="mi-text">替换</span><span class="mi-key">Ctrl+H</span></div>
       <div class="menu-sep"></div>
       <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">全选</span><span class="mi-key">Ctrl+A</span></div>
-    </div></div>
-    <div class="menu-root"><div class="menu-label"><u>V</u>iew</div><div class="menu-pop">
+        </div>
+      </div>
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">View<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item" data-act="wysiwyg"><span class="mi-check">✓</span><span class="mi-text">所见即所得（默认）</span></div>
       <div class="menu-item" data-act="source"><span class="mi-icon">‹/›</span><span class="mi-text">源码模式</span><span class="mi-key">Ctrl+/</span></div>
       <div class="menu-sep"></div>
@@ -349,8 +364,10 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
       <div class="menu-sep"></div>
       <div class="menu-item" data-act="语言"><span class="mi-icon">🌐</span><span class="mi-text">界面语言 / Language</span><span class="submenu-arrow">▸</span></div>
       <div class="menu-item" data-act="专注"><span class="mi-icon">⛶</span><span class="mi-text">专注模式</span><span class="mi-key">F11</span></div>
-    </div></div>
-    <div class="menu-root"><div class="menu-label"><u>I</u>nsert</div><div class="menu-pop">
+        </div>
+      </div>
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">Insert<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item" data-act="heading"><span class="mi-icon">H</span><span class="mi-text">标题 H1 / H2 / H3</span><span class="mi-key">Ctrl+Alt+1~3</span></div>
       <div class="menu-item" data-act="粗体"><span class="mi-icon">B</span><span class="mi-text">粗体</span><span class="mi-key">Ctrl+B</span></div>
       <div class="menu-item" data-act="斜体"><span class="mi-icon">I</span><span class="mi-text">斜体</span><span class="mi-key">Ctrl+I</span></div>
@@ -370,21 +387,42 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
       <div class="menu-item" data-act="Mermaid 图"><span class="mi-icon">⬡</span><span class="mi-text">Mermaid 图…</span></div>
       <div class="menu-item" data-act="公式"><span class="mi-icon">𝛴</span><span class="mi-text">数学公式</span></div>
       <div class="menu-item" data-act="脚注"><span class="mi-icon">¹</span><span class="mi-text">脚注</span></div>
-    </div></div>
-    <div class="menu-root"><div class="menu-label"><u>F</u>ormat</div><div class="menu-pop">
+        </div>
+      </div>
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">Format<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item" data-act="粗体"><span class="mi-icon">B</span><span class="mi-text">粗体 / 斜体 / 删除线 / 高亮</span></div>
       <div class="menu-item" data-act="heading"><span class="mi-icon">H</span><span class="mi-text">标题级别</span></div>
       <div class="menu-item" data-act="表格"><span class="mi-icon">▦</span><span class="mi-text">表格行列操作</span></div>
       <div class="menu-sep"></div>
       <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">自动排版（中英文间距）</span></div>
-    </div></div>
-    <div class="menu-root"><div class="menu-label"><u>H</u>elp</div><div class="menu-pop">
+        </div>
+      </div>
+      <div class="ham-group"><div class="ham-group-label" data-tip="点击打开菜单">Help<span class="ham-arrow">▸</span></div>
+        <div class="submenu">
       <div class="menu-item" data-act="快捷键"><span class="mi-icon">⌨</span><span class="mi-text">快捷键速查 / 输入规则</span><span class="mi-key">F1</span></div>
       <div class="menu-item" data-act="快捷键设置"><span class="mi-icon">⌨</span><span class="mi-text">自定义快捷键…</span></div>
       <div class="menu-sep"></div>
       <div class="menu-item" data-act="检查更新"><span class="mi-icon">↻</span><span class="mi-text">检查更新…</span></div>
       <div class="menu-item" data-act="关于"><span class="mi-icon">ⓘ</span><span class="mi-text">关于 FireMarkdown</span></div>
-    </div></div>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="titlebar-drag" title="拖动窗口"></div>
+    <div class="win-controls">
+      <button class="win-btn" data-win="min" title="最小化"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.1"/></svg></button>
+      <button class="win-btn" data-win="max" title="最大化"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button>
+      <button class="win-btn close" data-win="close" title="关闭"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.1"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 第 2 层：标签页行，每个标签带关闭按钮 -->
+  <div class="tabbar" id="tabbar">
+    <div class="tab active" data-name="实时通信架构设计.md" data-path="D://work//ragingfire-project//markdown-edit//实时通信架构设计.md"><span class="dot"></span>实时通信架构设计.md<span class="x" title="直接关闭">×</span></div>
+    <div class="tab" data-name="PLAN.md" data-path="D://work//ragingfire-project//markdown-edit//doc//PLAN.md"><span class="dot"></span>PLAN.md<span class="x" title="直接关闭">×</span></div>
+    <div class="tab-add" id="tabAdd" title="新建标签">+</div>
+    <div class="mode-tip">✎ 当前：<b id="modeLabel">所见即所得</b>（直接在上编辑，看不到 # 与 **）</div>
   </div>
 
   <!-- 工具栏 -->
@@ -428,8 +466,26 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
   <!-- 主体 -->
   <div class="main">
     <aside class="sidebar" id="sidebar">
-      <div class="panel-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>标题大纲</div>
-      <div class="toc">
+      <div class="side-tabs" id="sideTabs">
+        <div class="side-tab active" data-pane="project">Project</div>
+        <div class="side-tab" data-pane="outline">Outline</div>
+      </div>
+      <div class="side-pane active" id="paneProject">
+        <div class="ptree">
+          <div class="ptree-row"><span class="ico">▾</span>markdown-edit/</div>
+          <div class="ptree-row d1"><span class="ico">▾</span>doc/</div>
+          <div class="ptree-row d2"><span class="ico">·</span>PLAN.md</div>
+          <div class="ptree-row d2"><span class="ico">·</span>TEST_CASES.md</div>
+          <div class="ptree-row d2"><span class="ico">·</span>ui.html</div>
+          <div class="ptree-row d1"><span class="ico">▸</span>src/</div>
+          <div class="ptree-row d1"><span class="ico">▸</span>installer/</div>
+          <div class="ptree-row d1"><span class="ico">·</span>BUILD.md</div>
+          <div class="ptree-row d1 active"><span class="ico">·</span>实时通信架构设计.md</div>
+        </div>
+        <div class="sidebar-foot">项目文件树 · 点击文件打开标签页<br>与 Outline 共用同一列</div>
+      </div>
+      <div class="side-pane" id="paneOutline">
+        <div class="toc">
         <div class="toc-item h1"><span class="num">1</span>项目实时通信架构设计</div>
         <div class="toc-item h2"><span class="num">1</span>架构概览</div>
         <div class="toc-item h2"><span class="num">2</span>模块对比</div>
@@ -437,17 +493,12 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
         <div class="toc-item h3"><span class="num">3.1</span>推流管线</div>
         <div class="toc-item h2"><span class="num">4</span>数据流</div>
         <div class="toc-item h2"><span class="num">5</span>待办事项</div>
+        </div>
+        <div class="sidebar-foot">共 7 个标题 · 点击跳转<br>格式：所见即所得，无 Markdown 符号</div>
       </div>
-      <div class="sidebar-foot">共 7 个标题 · 点击跳转<br>格式：所见即所得，无 Markdown 符号</div>
     </aside>
 
     <div class="stage">
-      <div class="tabbar">
-        <div class="tab active" data-name="实时通信架构设计.md" data-path="D:\work\ragingfire-project\markdown-edit\实时通信架构设计.md"><span class="dot"></span>实时通信架构设计.md<span class="x">×</span></div>
-        <div class="tab-add">+</div>
-        <div class="mode-tip">✎ 当前：<b id="modeLabel">所见即所得</b>（直接在上编辑，看不到 # 与 **）</div>
-      </div>
-
       <!-- WYSIWYG 画布 -->
       <div class="canvas-scroll">
         <div class="canvas">
@@ -654,7 +705,7 @@ flowchart LR
           <h4>布局</h4>
           <div class="srow" data-k="layout.width"><div class="slabel">文档最大宽度</div><div class="sctrl seg sm"><button>窄</button><button class="active">标准</button><button>宽</button><button>全宽</button></div></div>
           <div class="srow" data-k="layout.zoom"><div class="slabel">界面缩放</div><div class="sctrl seg sm"><button class="active">100%</button><button>125%</button><button>150%</button></div></div>
-          <div class="srow" data-k="layout.menubar"><div class="slabel">显示菜单栏</div><div class="sctrl"><div class="switch on" data-k="layout.menubar.on"></div></div></div>
+          <div class="srow" data-k="layout.menubar"><div class="slabel">显示左侧面板</div><div class="sctrl"><div class="switch on" data-k="layout.menubar.on"></div></div></div>
           <div class="srow" data-k="layout.toolbar"><div class="slabel">显示工具栏</div><div class="sctrl"><div class="switch on" data-k="layout.toolbar.on"></div></div></div>
           <div class="srow" data-k="layout.outline"><div class="slabel">显示标题大纲</div><div class="sctrl"><div class="switch on" data-k="layout.outline.on"></div></div></div>
           <div class="srow" data-k="layout.status"><div class="slabel">显示状态栏</div><div class="sctrl"><div class="switch on" data-k="layout.status.on"></div></div></div>
@@ -791,13 +842,47 @@ flowchart LR
 <script>
 (function(){
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-  const roots = $$('.menu-root');
-  function closeMenus(){ roots.forEach(r => r.classList.remove('open')); }
-  roots.forEach(r => r.querySelector('.menu-label').addEventListener('click', e => {
-    e.stopPropagation(); const willOpen = !r.classList.contains('open'); closeMenus();
-    if (willOpen) r.classList.add('open');
+  /* ============ 汉堡菜单：一级 6 组 → 必须点击才展开二级子菜单 ============ */
+  const hamWrap = $('#hamburgerWrap'), hamGroups = $$('.ham-group');
+  let menuOpen = false;
+  function closeMenus(){
+    hamWrap.classList.remove('open');
+    hamGroups.forEach(g => g.classList.remove('open'));
+    menuOpen = false;
+  }
+  $('#hamburger').addEventListener('click', e => {
+    e.stopPropagation();
+    if (menuOpen) { closeMenus(); return; }
+    hamWrap.classList.add('open'); menuOpen = true;
+  });
+  // 悬停只显示「点击打开菜单」提示（CSS data-tip），展开必须点击
+  hamGroups.forEach(g => {
+    g.querySelector('.ham-group-label').addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = !g.classList.contains('open');
+      hamGroups.forEach(x => x.classList.remove('open'));
+      if (willOpen) g.classList.add('open');
+    });
+  });
+  document.addEventListener('click', e => { if (!hamWrap.contains(e.target)) closeMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+
+  /* ============ 窗口控制按钮（设计稿演示） ============ */
+  $$('.win-btn').forEach(b => b.addEventListener('click', () => {
+    toast(({min:'最小化', max:'最大化 / 还原', close:'关闭'}[b.dataset.win] || '') + '（设计稿演示）');
   }));
-  document.addEventListener('click', closeMenus);
+
+  /* ============ 左侧面板：Project / Outline 双 tab 共用一列 ============ */
+  $$('.side-tab').forEach(t => t.addEventListener('click', () => {
+    $$('.side-tab').forEach(x => x.classList.toggle('active', x === t));
+    $$('.side-pane').forEach(pane => pane.classList.toggle('active',
+      pane.id === (t.dataset.pane === 'project' ? 'paneProject' : 'paneOutline')));
+  }));
+  $$('.ptree-row').forEach(r => r.addEventListener('click', () => {
+    $$('.ptree-row').forEach(x => x.classList.remove('active'));
+    r.classList.add('active');
+    toast('打开：' + r.textContent.trim());
+  }));
 
   let toastTimer;
   function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1600); }
@@ -815,9 +900,31 @@ flowchart LR
     tabCtx.style.top  = Math.min(y, window.innerHeight - h - 6) + 'px';
   }
   function closeTabCtx(){ tabCtx.classList.remove('show'); ctxTab = null; }
-  document.querySelectorAll('.tab').forEach(tab=>{
-    tab.addEventListener('contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); openTabCtx(e.clientX, e.clientY, tab); });
-    tab.addEventListener('click', ()=>document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t===tab)));
+  const tabbar = $('#tabbar');
+  tabbar.addEventListener('contextmenu', e => {
+    const tab = e.target.closest('.tab'); if (!tab) return;
+    e.preventDefault(); e.stopPropagation(); openTabCtx(e.clientX, e.clientY, tab);
+  });
+  tabbar.addEventListener('click', e => {
+    const tab = e.target.closest('.tab'); if (!tab) return;
+    if (e.target.closest('.x')) {
+      // 标签 × 直接关闭，不弹保存确认
+      if ($$('.tab').length === 1) { toast('至少保留一个标签'); return; }
+      const wasActive = tab.classList.contains('active');
+      tab.remove(); closeTabCtx();
+      if (wasActive) { const first = $('.tab'); if (first) first.classList.add('active'); }
+      return;
+    }
+    $$('.tab').forEach(t => t.classList.toggle('active', t === tab));
+  });
+  $('#tabAdd').addEventListener('click', () => {
+    const n = $$('.tab').length + 1;
+    const d = document.createElement('div');
+    d.className = 'tab'; d.dataset.name = '未命名' + n + '.md';
+    d.innerHTML = '<span class="dot"></span>未命名' + n + '.md<span class="x" title="直接关闭">×</span>';
+    $('#tabAdd').before(d);
+    $$('.tab').forEach(t => t.classList.remove('active'));
+    d.classList.add('active');
   });
   tabCtx.addEventListener('click', e=>{
     const item = e.target.closest('[data-copy]');
