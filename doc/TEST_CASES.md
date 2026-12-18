@@ -387,3 +387,30 @@ stateDiagram-v2
 | 冒烟启动 | ✅ 进程正常，内存 50.6 MB |
 
 > 详见 `BUILD.md`：实际技术路线与 PLAN.md 的偏差说明。
+
+---
+
+## 八、UI 契约与自动化检测（按 PLAN.md §5.8 / ui.html 对齐 Rust 后）
+
+### 8.1 新增自动化检测
+
+| 检测 | 命令 | 覆盖 |
+|---|---|---|
+| UI 契约检测 | `python tests/check_ui_contract.py` | 12 项结构契约，逐项比对 `doc/ui.html` 与 `src/main.rs`；含 HTML 标签配平、重复 ID 静态校验；并输出范围差异清单 |
+| 单元测试 | `cargo test --bin firemarkdown` | 39 条（新增 4 条：`closed_active_index` 索引边界 ×3、`project_entries_in` 文件树过滤 ×1） |
+| JS 语法 | `node -e "..."` | `doc/ui.html` 内联脚本语法 |
+
+### 8.2 契约检测结果（12/12 一致）
+
+C1 顶栏 ☰/留白拖动区/三按钮 · C2 顶栏下左右布局 · C3 文档编辑框架内含标签栏/工具栏/画布 ·
+C4 标签栏右端双标签 · C5 无 mode-tip · C6 工具栏无源码按钮 · C7 保留语言/主题/设置 ·
+C8 状态栏模式文字跟随且可点击 · C9 标签 × 直接关闭 · C10 Project/Outline 双 tab ·
+C11 切换共用同源模式逻辑 · C12 PLAN.md §5.8 已记录。
+
+### 8.3 仍存在的范围差异（如实列出，属 P1/P2 或设计稿演示交互）
+
+- Mermaid 图块嵌入 WYSIWYG 画布（当前为渲染模块 + LRU 缓存，未做成编辑器内图块）
+- 导出 HTML / PDF / 长图、查找 / 替换面板、全局热键唤起、崩溃恢复实际流程
+- 双栏模式（P2）、块手柄拖拽/折叠（设计稿演示）
+
+> 上述项由 `tests/check_ui_contract.py` 的 `SCOPE_GAPS` 自动检查并输出，不计入契约失败。

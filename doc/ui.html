@@ -112,14 +112,18 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
 .ptree-row .ico { width: 14px; flex: none; text-align: center; color: var(--text-faint); font-size: 11px; }
 .ptree-row.d1 { padding-left: 22px; }
 .ptree-row.d2 { padding-left: 38px; }
+/* 右侧文档编辑框架：与左侧面板左右并排，全高 */
+.editor-frame { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+.view-tabs { display: flex; flex: none; margin-left: auto; height: 100%; align-items: stretch; background: none; user-select: none; }
+.view-tab { display: flex; align-items: center; padding: 0 16px; font-size: 12px; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.view-tab:hover { background: var(--bg-hover); }
+.view-tab.active { color: var(--accent-text); border-bottom-color: var(--accent); background: var(--bg); }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-subtle); }
 .tabbar { height: 35px; flex: none; display: flex; align-items: stretch; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
 .tab { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-right: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: 12px; min-width: 150px; }
 .tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .tab .x { margin-left: auto; color: var(--text-faint); font-size: 14px; }
 .tab-add { display: grid; place-items: center; width: 34px; color: var(--text-muted); font-size: 17px; }
-.tabbar .mode-tip { margin-left: auto; display: flex; align-items: center; padding: 0 14px; font-size: 11px; color: var(--text-muted); gap: 6px; }
-.tabbar .mode-tip b { color: var(--accent-text); }
 .tab { user-select: none; cursor: pointer; }
 .tab:hover { background: var(--bg-hover); }
 .tab.active { box-shadow: inset 0 2px 0 var(--accent); }
@@ -417,53 +421,7 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
     </div>
   </div>
 
-  <!-- 第 2 层：标签页行，每个标签带关闭按钮 -->
-  <div class="tabbar" id="tabbar">
-    <div class="tab active" data-name="实时通信架构设计.md" data-path="D://work//ragingfire-project//markdown-edit//实时通信架构设计.md"><span class="dot"></span>实时通信架构设计.md<span class="x" title="直接关闭">×</span></div>
-    <div class="tab" data-name="PLAN.md" data-path="D://work//ragingfire-project//markdown-edit//doc//PLAN.md"><span class="dot"></span>PLAN.md<span class="x" title="直接关闭">×</span></div>
-    <div class="tab-add" id="tabAdd" title="新建标签">+</div>
-    <div class="mode-tip">✎ 当前：<b id="modeLabel">所见即所得</b>（直接在上编辑，看不到 # 与 **）</div>
-  </div>
-
-  <!-- 工具栏 -->
-  <div class="toolbar">
-    <button class="tb-btn" data-tip="撤销 Ctrl+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-    <button class="tb-btn" data-tip="重做 Ctrl+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" data-tip="标题 H1" data-act="H1"><span class="txt">H1</span></button>
-    <button class="tb-btn" data-tip="标题 H2" data-act="H2"><span class="txt">H2</span></button>
-    <button class="tb-btn" data-tip="标题 H3" data-act="H3"><span class="txt">H3</span></button>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" data-tip="粗体 Ctrl+B" data-act="粗体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 4h7a4 4 0 0 1 0 8H6zM6 12h8a4 4 0 0 1 0 8H6z"/></svg></button>
-    <button class="tb-btn" data-tip="斜体 Ctrl+I" data-act="斜体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 4h-9M14 20H5M15 4L9 20"/></svg></button>
-    <button class="tb-btn" data-tip="删除线 Ctrl+Shift+X" data-act="删除线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M7 8a4 4 0 0 1 8 0M9 16a4 4 0 0 0 8 0"/></svg></button>
-    <button class="tb-btn" data-tip="高亮 Ctrl+Shift+H" data-act="高亮"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></button>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" data-tip="行内代码 Ctrl+E" data-act="行内代码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6L2 12l6 6M16 6l6 6-6 6"/></svg></button>
-    <button class="tb-btn" data-tip="代码块" data-act="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l-2 3 2 3M16 9l2 3-2 3"/></svg></button>
-    <button class="tb-btn" data-tip="链接 Ctrl+K" data-act="链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
-    <button class="tb-btn" data-tip="图片" data-act="图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" data-tip="列表" data-act="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
-    <button class="tb-btn" data-tip="任务列表" data-act="任务列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><path d="M5 7.5l1.5 1.5L8.5 6M14 7h7M3 16h7M14 16h7"/></svg></button>
-    <button class="tb-btn" data-tip="引用" data-act="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17h3l2-4V5H5v8h3zM15 17h3l2-4V5h-6v8h3z"/></svg></button>
-    <button class="tb-btn" data-tip="表格" data-act="表格"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></button>
-    <button class="tb-btn" data-tip="分割线" data-act="分割线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/></svg></button>
-    <button class="tb-btn" data-tip="Mermaid 图" data-act="Mermaid 图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M6 8v8h9"/></svg></button>
-    <button class="tb-btn" data-tip="公式" data-act="公式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18c3 0 4-12 8-12s5 12 8 12M7 14h10"/></svg></button>
-    <button class="tb-btn" data-tip="查找 Ctrl+F" data-act="查找"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M21 21l-4-4"/></svg></button>
-    <div class="tb-spacer"></div>
-    <div class="seg" id="modeSeg">
-      <button class="active" data-mode="wysiwyg" title="所见即所得">所见即所得</button>
-      <button data-mode="source" title="源码模式">源码</button>
-    </div>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" id="langBtn" data-tip="界面语言 / Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></button>
-    <button class="tb-btn" id="themeBtn" data-tip="切换深色/浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-    <button class="tb-btn" id="settingsBtn" data-tip="设置 Ctrl+,"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
-  </div>
-
-  <!-- 主体 -->
+  <!-- 主体：顶栏下即为左右布局 -->
   <div class="main">
     <aside class="sidebar" id="sidebar">
       <div class="side-tabs" id="sideTabs">
@@ -498,133 +456,178 @@ body { font-family: var(--font-ui); font-size: 13px; color: var(--text); backgro
       </div>
     </aside>
 
-    <div class="stage">
-      <!-- WYSIWYG 画布 -->
-      <div class="canvas-scroll">
-        <div class="canvas">
-          <div class="doc" id="doc" contenteditable="true" spellcheck="false">
-            <div class="block"><div class="handle"><span title="拖拽排序">⠿</span><span title="折叠">⌄</span></div><h1>项目实时通信架构设计</h1></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>这是一份<strong>实时语音 AI 系统</strong>的设计文档。所见即所得编辑——文字、样式直接呈现，<em>没有 Markdown 符号</em>。</p></div>
+    <!-- 右侧文档编辑框架：文件标签栏 / 工具栏 / 编辑框标签 / 画布都在内部 -->
+    <div class="editor-frame">
+    <!-- 第 2 层：标签页行，每个标签带关闭按钮 -->
+    <div class="tabbar" id="tabbar">
+      <div class="tab active" data-name="实时通信架构设计.md" data-path="D://work//ragingfire-project//markdown-edit//实时通信架构设计.md"><span class="dot"></span>实时通信架构设计.md<span class="x" title="直接关闭">×</span></div>
+      <div class="tab" data-name="PLAN.md" data-path="D://work//ragingfire-project//markdown-edit//doc//PLAN.md"><span class="dot"></span>PLAN.md<span class="x" title="直接关闭">×</span></div>
+      <div class="tab-add" id="tabAdd" title="新建标签">+</div>
+      <div class="view-tabs" id="viewTabs">
+        <div class="view-tab active" data-mode="wysiwyg">所见即所得</div>
+        <div class="view-tab" data-mode="source">源码</div>
+      </div>
+    </div>
+    <!-- 工具栏 -->
+    <div class="toolbar">
+      <button class="tb-btn" data-tip="撤销 Ctrl+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="tb-btn" data-tip="重做 Ctrl+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" data-tip="标题 H1" data-act="H1"><span class="txt">H1</span></button>
+      <button class="tb-btn" data-tip="标题 H2" data-act="H2"><span class="txt">H2</span></button>
+      <button class="tb-btn" data-tip="标题 H3" data-act="H3"><span class="txt">H3</span></button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" data-tip="粗体 Ctrl+B" data-act="粗体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 4h7a4 4 0 0 1 0 8H6zM6 12h8a4 4 0 0 1 0 8H6z"/></svg></button>
+      <button class="tb-btn" data-tip="斜体 Ctrl+I" data-act="斜体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 4h-9M14 20H5M15 4L9 20"/></svg></button>
+      <button class="tb-btn" data-tip="删除线 Ctrl+Shift+X" data-act="删除线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M7 8a4 4 0 0 1 8 0M9 16a4 4 0 0 0 8 0"/></svg></button>
+      <button class="tb-btn" data-tip="高亮 Ctrl+Shift+H" data-act="高亮"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" data-tip="行内代码 Ctrl+E" data-act="行内代码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6L2 12l6 6M16 6l6 6-6 6"/></svg></button>
+      <button class="tb-btn" data-tip="代码块" data-act="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l-2 3 2 3M16 9l2 3-2 3"/></svg></button>
+      <button class="tb-btn" data-tip="链接 Ctrl+K" data-act="链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+      <button class="tb-btn" data-tip="图片" data-act="图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" data-tip="列表" data-act="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
+      <button class="tb-btn" data-tip="任务列表" data-act="任务列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><path d="M5 7.5l1.5 1.5L8.5 6M14 7h7M3 16h7M14 16h7"/></svg></button>
+      <button class="tb-btn" data-tip="引用" data-act="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17h3l2-4V5H5v8h3zM15 17h3l2-4V5h-6v8h3z"/></svg></button>
+      <button class="tb-btn" data-tip="表格" data-act="表格"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></button>
+      <button class="tb-btn" data-tip="分割线" data-act="分割线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/></svg></button>
+      <button class="tb-btn" data-tip="Mermaid 图" data-act="Mermaid 图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M6 8v8h9"/></svg></button>
+      <button class="tb-btn" data-tip="公式" data-act="公式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18c3 0 4-12 8-12s5 12 8 12M7 14h10"/></svg></button>
+      <button class="tb-btn" data-tip="查找 Ctrl+F" data-act="查找"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M21 21l-4-4"/></svg></button>
+      <div class="tb-spacer"></div>
+      <button class="tb-btn" id="langBtn" data-tip="界面语言 / Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></button>
+      <button class="tb-btn" id="themeBtn" data-tip="切换深色/浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="tb-btn" id="settingsBtn" data-tip="设置 Ctrl+,"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
+    </div>
+      <div class="stage">
+        <!-- WYSIWYG 画布 -->
+        <div class="canvas-scroll">
+          <div class="canvas">
+            <div class="doc" id="doc" contenteditable="true" spellcheck="false">
+              <div class="block"><div class="handle"><span title="拖拽排序">⠿</span><span title="折叠">⌄</span></div><h1>项目实时通信架构设计</h1></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>这是一份<strong>实时语音 AI 系统</strong>的设计文档。所见即所得编辑——文字、样式直接呈现，<em>没有 Markdown 符号</em>。</p></div>
 
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s1">1. 架构概览</h2></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>系统采用分层设计，核心模块包括：</p></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul><li>采集层：WebRTC / OBS</li><li>传输层：RTC / RTMP</li><li>推理层：vLLM 集群</li></ul></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><blockquote><p>设计原则：<code>低延迟优先</code>，端到端 &lt; 200ms</p></blockquote></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s1">1. 架构概览</h2></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>系统采用分层设计，核心模块包括：</p></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul><li>采集层：WebRTC / OBS</li><li>传输层：RTC / RTMP</li><li>推理层：vLLM 集群</li></ul></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><blockquote><p>设计原则：<code>低延迟优先</code>，端到端 &lt; 200ms</p></blockquote></div>
 
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s2">2. 模块对比</h2></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
-              <div class="table-tools"><span>＋行</span><span>＋列</span><span>✕行</span><span>✕列</span></div>
-              <table>
-                <thead><tr><th>模块</th><th>语言</th><th>延迟</th><th>状态</th></tr></thead>
-                <tbody>
-                  <tr><td>采集</td><td>C++</td><td>&lt;10ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
-                  <tr><td>编码</td><td>Rust</td><td>&lt;20ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
-                  <tr><td>传输</td><td>Rust</td><td>&lt;30ms</td><td><span class="badge warn">⚠️ 调优中</span></td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s3">3. 核心代码</h2></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h3 id="s31">3.1 推流管线</h3></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
-              <div class="codeblock">
-                <div class="cb-head"><span class="cb-lang">Rust</span><div class="cb-actions"><span>复制</span><span>换行</span></div></div>
-                <pre contenteditable="true">fn push_frame(frame: &[u8]) -&gt; Result&lt;()&gt; {
-    encoder.encode(frame)?;
-    Ok(())
-}</pre>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s2">2. 模块对比</h2></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+                <div class="table-tools"><span>＋行</span><span>＋列</span><span>✕行</span><span>✕列</span></div>
+                <table>
+                  <thead><tr><th>模块</th><th>语言</th><th>延迟</th><th>状态</th></tr></thead>
+                  <tbody>
+                    <tr><td>采集</td><td>C++</td><td>&lt;10ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
+                    <tr><td>编码</td><td>Rust</td><td>&lt;20ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
+                    <tr><td>传输</td><td>Rust</td><td>&lt;30ms</td><td><span class="badge warn">⚠️ 调优中</span></td></tr>
+                  </tbody>
+                </table>
               </div>
-            </div>
 
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s4">4. 数据流</h2></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
-              <div class="mermaid-block" id="mmBlock">
-                <span class="mm-badge" id="mmEdit">✎ 编辑源码</span>
-                <svg viewBox="0 0 620 130" width="580" xmlns="http://www.w3.org/2000/svg">
-                  <defs>
-                    <marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8c959f"/></marker>
-                    <marker id="ar2" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8250df"/></marker>
-                  </defs>
-                  <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" text-anchor="middle">
-                    <g><rect x="8" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="46" y="63" fill="#0550ae">采集</text></g>
-                    <g><rect x="118" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="156" y="63" fill="#0550ae">编码</text></g>
-                    <g><rect x="228" y="42" width="88" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="272" y="63" fill="#0550ae">RTC 传输</text></g>
-                    <g><rect x="350" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="388" y="63" fill="#0550ae">解码</text></g>
-                    <g><rect x="460" y="42" width="76" height="34" rx="6" fill="#dafbe1" stroke="#4ac26b"/><text x="498" y="63" fill="#1a7f37">渲染</text></g>
-                    <g><rect x="228" y="94" width="88" height="30" rx="6" fill="#fbefff" stroke="#c297ff"/><text x="272" y="113" fill="#8250df">AI 推理</text></g>
-                    <path d="M84 59 H114" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
-                    <path d="M194 59 H224" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
-                    <path d="M316 59 H346" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
-                    <path d="M426 59 H456" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
-                    <path d="M272 76 V92" stroke="#8250df" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
-                  </g>
-                </svg>
-                <div class="mermaid-edit" id="mmEditBox">
-                  <textarea id="mmSource">flowchart LR
-  A[采集] --> B[编码]
-  B --> C[RTC 传输]
-  C --> D[解码]
-  D --> E[渲染]
-  C -.-> F[AI 推理]</textarea>
-                  <div class="me-tip">Ctrl+Enter 或失焦后重新渲染（纯 Rust，无浏览器）</div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s3">3. 核心代码</h2></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h3 id="s31">3.1 推流管线</h3></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+                <div class="codeblock">
+                  <div class="cb-head"><span class="cb-lang">Rust</span><div class="cb-actions"><span>复制</span><span>换行</span></div></div>
+                  <pre contenteditable="true">fn push_frame(frame: &[u8]) -&gt; Result&lt;()&gt; {
+      encoder.encode(frame)?;
+      Ok(())
+  }</pre>
                 </div>
               </div>
-            </div>
 
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s5">5. 待办事项</h2></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul class="task">
-              <li><input type="checkbox" checked> 音频 3A 集成</li>
-              <li><input type="checkbox"> AEC 双讲优化</li>
-              <li><input type="checkbox"> 弱网对抗</li>
-            </ul></div>
-            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>行内公式 <span class="formula"><i>E</i> = <i>m</i><sup>2</sup><i>c</i></span>，输入 <code># </code> 变标题、<code>- </code> 变列表——试试在下面空行输入：</p></div>
-            <div class="block"><p data-ph="在此输入…（空行占位提示，输入 # 空格试试标题）" contenteditable="true"></p></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s4">4. 数据流</h2></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+                <div class="mermaid-block" id="mmBlock">
+                  <span class="mm-badge" id="mmEdit">✎ 编辑源码</span>
+                  <svg viewBox="0 0 620 130" width="580" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8c959f"/></marker>
+                      <marker id="ar2" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8250df"/></marker>
+                    </defs>
+                    <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" text-anchor="middle">
+                      <g><rect x="8" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="46" y="63" fill="#0550ae">采集</text></g>
+                      <g><rect x="118" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="156" y="63" fill="#0550ae">编码</text></g>
+                      <g><rect x="228" y="42" width="88" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="272" y="63" fill="#0550ae">RTC 传输</text></g>
+                      <g><rect x="350" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="388" y="63" fill="#0550ae">解码</text></g>
+                      <g><rect x="460" y="42" width="76" height="34" rx="6" fill="#dafbe1" stroke="#4ac26b"/><text x="498" y="63" fill="#1a7f37">渲染</text></g>
+                      <g><rect x="228" y="94" width="88" height="30" rx="6" fill="#fbefff" stroke="#c297ff"/><text x="272" y="113" fill="#8250df">AI 推理</text></g>
+                      <path d="M84 59 H114" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                      <path d="M194 59 H224" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                      <path d="M316 59 H346" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                      <path d="M426 59 H456" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                      <path d="M272 76 V92" stroke="#8250df" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                    </g>
+                  </svg>
+                  <div class="mermaid-edit" id="mmEditBox">
+                    <textarea id="mmSource">flowchart LR
+    A[采集] --> B[编码]
+    B --> C[RTC 传输]
+    C --> D[解码]
+    D --> E[渲染]
+    C -.-> F[AI 推理]</textarea>
+                    <div class="me-tip">Ctrl+Enter 或失焦后重新渲染（纯 Rust，无浏览器）</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s5">5. 待办事项</h2></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul class="task">
+                <li><input type="checkbox" checked> 音频 3A 集成</li>
+                <li><input type="checkbox"> AEC 双讲优化</li>
+                <li><input type="checkbox"> 弱网对抗</li>
+              </ul></div>
+              <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>行内公式 <span class="formula"><i>E</i> = <i>m</i><sup>2</sup><i>c</i></span>，输入 <code># </code> 变标题、<code>- </code> 变列表——试试在下面空行输入：</p></div>
+              <div class="block"><p data-ph="在此输入…（空行占位提示，输入 # 空格试试标题）" contenteditable="true"></p></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 源码模式（兜底） -->
-      <div class="source-mode" id="sourceMode">
-        <div class="src-wrap">
-          <div class="src-gutter" id="srcGutter"></div>
-          <div class="src-editor" id="srcEditor" contenteditable="true" spellcheck="false"><span class="tok-head"># 项目实时通信架构设计</span>
+        <!-- 源码模式（兜底） -->
+        <div class="source-mode" id="sourceMode">
+          <div class="src-wrap">
+            <div class="src-gutter" id="srcGutter"></div>
+            <div class="src-editor" id="srcEditor" contenteditable="true" spellcheck="false"><span class="tok-head"># 项目实时通信架构设计</span>
 
-这是一份**实时语音 AI 系统**的设计文档。所见即所得编辑——文字、样式直接呈现，*没有 Markdown 符号*。
+  这是一份**实时语音 AI 系统**的设计文档。所见即所得编辑——文字、样式直接呈现，*没有 Markdown 符号*。
 
-<span class="tok-head">## 1. 架构概览</span>
+  <span class="tok-head">## 1. 架构概览</span>
 
-- 采集层：WebRTC / OBS
-- 传输层：RTC / RTMP
-- 推理层：vLLM 集群
+  - 采集层：WebRTC / OBS
+  - 传输层：RTC / RTMP
+  - 推理层：vLLM 集群
 
-> 设计原则：`低延迟优先`，端到端 < 200ms
+  > 设计原则：`低延迟优先`，端到端 < 200ms
 
-<span class="tok-head">## 2. 模块对比</span>
+  <span class="tok-head">## 2. 模块对比</span>
 
-| 模块 | 语言 | 延迟 | 状态 |
-|---|---|---|---|
-| 采集 | C++ | <10ms | ✅ 完成 |
-| 编码 | Rust | <20ms | ✅ 完成 |
+  | 模块 | 语言 | 延迟 | 状态 |
+  |---|---|---|---|
+  | 采集 | C++ | <10ms | ✅ 完成 |
+  | 编码 | Rust | <20ms | ✅ 完成 |
 
-<span class="tok-head">## 3. 核心代码</span>
+  <span class="tok-head">## 3. 核心代码</span>
 
-```rust
-fn push_frame(frame: &[u8]) -> Result<()> { ... }
-```
+  ```rust
+  fn push_frame(frame: &[u8]) -> Result<()> { ... }
+  ```
 
-<span class="tok-head">## 4. 数据流</span>
+  <span class="tok-head">## 4. 数据流</span>
 
-```mermaid
-flowchart LR
-  A[采集] --> B[编码]
-  B --> C[RTC 传输]
-```
+  ```mermaid
+  flowchart LR
+    A[采集] --> B[编码]
+    B --> C[RTC 传输]
+  ```
 
-<span class="tok-head">## 5. 待办事项</span>
+  <span class="tok-head">## 5. 待办事项</span>
 
-- [x] 音频 3A 集成
-- [ ] AEC 双讲优化
-</div>
+  - [x] 音频 3A 集成
+  - [ ] AEC 双讲优化
+  </div>
+          </div>
         </div>
       </div>
     </div>
@@ -989,12 +992,11 @@ flowchart LR
     const wysiwyg = m === 'wysiwyg';
     $('#sourceMode').classList.toggle('show', !wysiwyg);
     $$('.canvas-scroll').forEach(el => el.style.display = wysiwyg ? '' : 'none');
-    $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
-    $('#modeLabel').textContent = wysiwyg ? '所见即所得' : '源码模式';
+    $$('#viewTabs .view-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
     $('#modeStatus').textContent = wysiwyg ? '✎ 所见即所得' : '‹/› 源码模式';
     toast(wysiwyg ? '所见即所得：直接编辑排版内容' : '源码模式：查看/编辑 Markdown 原文');
   }
-  $$('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $$('#viewTabs .view-tab').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('#modeStatus').addEventListener('click', () => setMode($('#sourceMode').classList.contains('show') ? 'wysiwyg' : 'source'));
 
   /* 主题 */

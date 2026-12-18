@@ -1,6 +1,8 @@
 //! FireMarkdown（烈火Markdown）
 //! 所见即所得 Markdown 编辑器 —— WYSIWYG 内核 + 原生 GPUI UI。
 
+// Windows GUI 应用：走 windows 子系统，避免启动 conhost 控制台黑框
+#![cfg_attr(windows, windows_subsystem = "windows")]
 #![allow(unused_imports)]
 #![allow(dead_code)]
 
@@ -19,7 +21,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     actions, div, point, px, size, Bounds, ClipboardItem, Context, Entity, Focusable,
     IntoElement, KeyBinding, ParentElement, PathPromptOptions, Render, Rgba, SharedString,
-    Styled, Window, WindowBounds, WindowOptions,
+    Styled, TitlebarOptions, Window, WindowBounds, WindowControlArea, WindowOptions,
 };
 
 use markdown_editor::{
@@ -41,7 +43,7 @@ actions!(
         Heading1, Heading2, Heading3, HeadingPlain,
         ToggleTask, ToggleQuote, InsertTable, InsertCodeBlock, InsertRule,
         ToggleTheme, ShowSettings, ShowLanguage, ShowAbout, ToolSourceMode,
-        CopyFullPath, CopyName,
+        CopyFullPath, CopyName, Dismiss,
     ]
 );
 
@@ -66,6 +68,9 @@ struct AppView {
     tabs: Vec<Tab>,
     active: usize,
     open_menu: Option<MenuKind>,
+    ham_open: bool,
+    side_tab_project: bool,
+    ctx_menu: Option<(usize, f32, f32)>,
     show_settings: bool,
     show_language: bool,
     show_about: bool,
@@ -94,6 +99,9 @@ impl AppView {
             tabs: vec![first],
             active: 0,
             open_menu: None,
+            ham_open: false,
+            side_tab_project: true,
+            ctx_menu: None,
             show_settings: false,
             show_language: false,
             show_about: false,
@@ -318,17 +326,86 @@ impl AppView {
         let name = self.active_tab().meta.name.clone();
         self.copy_text(name, cx);
     }
+
+    /// 标签 × 直接关闭，不弹保存确认
+    fn close_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if self.tabs.len() == 1 {
+            self.status = "至少保留一个标签".into();
+            cx.notify();
+            return;
+        }
+        self.tabs.remove(idx);
+        self.active = closed_active_index(self.active, idx, self.tabs.len());
+        cx.notify();
+    }
+}
+
+/// 当前活动标签的复制信息：供全局 action listener 读取（右键菜单 action 从此分发）
+#[derive(Clone, Debug)]
+struct ActiveDocInfo {
+    name: String,
+    path: Option<String>,
+}
+impl gpui_kit::Global for ActiveDocInfo {}
+
+/// 关闭标签后新的活动索引（纯函数，便于单测）
+fn closed_active_index(active: usize, removed: usize, remaining: usize) -> usize {
+    if active >= remaining {
+        remaining.saturating_sub(1)
+    } else if removed < active {
+        active - 1
+    } else {
+        active
+    }
+}
+
+/// 项目文件树数据：当前工作目录下一层目录与 .md 文件
+fn project_entries() -> Vec<(String, Option<PathBuf>, u32)> {
+    project_entries_in(&std::env::current_dir().unwrap_or_default())
+}
+
+/// 可测版本：指定根目录下的文件树
+fn project_entries_in(root: &std::path::Path) -> Vec<(String, Option<PathBuf>, u32)> {
+    let root_name = root.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let mut out = vec![(format!("{}/", root_name), None, 0u32)];
+    if let Ok(rd) = std::fs::read_dir(root) {
+        let mut dirs = Vec::new();
+        let mut files = Vec::new();
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') || matches!(name.as_str(), "target" | "tmp") {
+                continue;
+            }
+            if path.is_dir() {
+                dirs.push((format!("{}/", name), None, 1u32));
+            } else if path.extension().map(|x| x == "md").unwrap_or(false) {
+                files.push((name, Some(path), 1u32));
+            }
+        }
+        dirs.sort_by(|a, b| a.0.cmp(&b.0));
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+        out.extend(dirs);
+        out.extend(files);
+    }
+    out
 }
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let active_editor = self.active_editor();
+        // 右键菜单的 action 走全局分发，这里同步当前标签数据
+        cx.set_global(ActiveDocInfo {
+            name: self.active_tab().meta.name.clone(),
+            path: self.active_tab().meta.full_path(),
+        });
         let bg = if self.dark { gpui_kit::rgb(0x1e1e1e) } else { gpui_kit::rgb(0xffffff) };
         let fg = if self.dark { gpui_kit::rgb(0xd4d4d4) } else { gpui_kit::rgb(0x24292f) };
         let border = if self.dark { gpui_kit::rgb(0x333333) } else { gpui_kit::rgb(0xe1e4e8) };
 
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .bg(bg)
@@ -361,108 +438,157 @@ impl Render for AppView {
                 if view.source_mode { view.exit_source_mode(window, cx); }
                 else { view.enter_source_mode(window, cx); }
             }))
-            .on_action(cx.listener(|view: &mut Self, _: &CopyFullPath, _, cx| {
-                view.copy_full_path(cx);
-            }))
-            .on_action(cx.listener(|view: &mut Self, _: &CopyName, _, cx| {
-                view.copy_name(cx);
+            .on_action(cx.listener(|view: &mut Self, _: &Dismiss, _, cx| {
+                // Esc 关闭所有浮层（与 ui.html 的 keydown 行为一致）
+                view.ham_open = false;
+                view.open_menu = None;
+                view.show_settings = false;
+                view.show_language = false;
+                view.show_about = false;
+                view.ctx_menu = None;
+                cx.notify();
             }))
             .child(self.render_title_bar(cx))
-            .child(self.render_menu_bar(cx, border))
-            .child(self.render_tab_bar(cx, border))
-            .child(self.render_toolbar(cx, border))
             .child(
+                // 顶栏下即为左右布局：左侧面板与右侧文档编辑框架并排同高
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.render_outline(cx, border))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .bg(bg)
-                            .when(!self.source_mode, |this| {
-                                this.child(BlockEditor::new(&active_editor).min_h_full().p_6())
-                            })
-                            .when(self.source_mode, |this| {
-                                let source = self.active_tab().source.clone();
-                                this.child(
-                                    div()
-                                        .size_full()
-                                        .p_6()
-                                        .font_family("Consolas")
-                                        .child(Textarea::new(&source).size_full().h_full()),
-                                )
-                            }),
-                    ),
+                    .child(self.render_sidebar(cx, border))
+                    .child(self.render_editor_frame(cx, border, &active_editor, bg)),
             )
             .child(self.render_status(cx))
+            .when(self.show_settings, |this| this.child(self.overlay_backdrop("settings", cx)))
+            .when(self.show_language, |this| this.child(self.overlay_backdrop("language", cx)))
+            .when(self.show_about, |this| this.child(self.overlay_backdrop("about", cx)))
             .when(self.show_settings, |this| this.child(self.render_settings(cx)))
             .when(self.show_language, |this| this.child(self.render_language(cx)))
             .when(self.show_about, |this| this.child(self.render_about(cx)))
+            // 菜单打开时：透明遮罩接住外部点击，菜单浮层最后绘制在最上层
+            .when(self.ham_open, |this| this.child(
+                div()
+                    .id("menu-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.ham_open = false;
+                        view.open_menu = None;
+                        cx.notify();
+                    })),
+            ))
+            .when(self.ham_open, |this| this.child(self.render_hamburger_menu(cx)))
+            .when(self.ctx_menu.is_some(), |this| this.child(
+                div()
+                    .id("ctx-backdrop")
+                    .absolute()
+                    .inset_0()
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.ctx_menu = None;
+                        cx.notify();
+                    })),
+            ))
+            .when_some(self.ctx_menu, |this, m| this.child(self.render_tab_context_menu(m, cx)))
     }
 }
 
 impl AppView {
+    /// 第 1 层：自绘标题栏（无系统标题栏），中间完全留白做拖动区
     fn render_title_bar(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         div()
             .flex()
             .items_center()
-            .h(px(30.))
-            .px_3()
+            .h(px(38.))
+            .flex_shrink_0()
             .bg(if self.dark { gpui_kit::rgb(0x323233) } else { gpui_kit::rgb(0xf3f4f6) })
             .border_b_1()
             .border_color(if self.dark { gpui_kit::rgb(0x404040) } else { gpui_kit::rgb(0xe5e7eb) })
             .child(
-                div()
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_sm()
-                    .child("🔥 烈火Markdown / FireMarkdown"),
+                Button::new("hamburger")
+                    .icon(IconName::Menu)
+                    .xsmall()
+                    .ghost()
+                    .tooltip("点击打开菜单")
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.ham_open = !view.ham_open;
+                        if !view.ham_open { view.open_menu = None; }
+                        cx.notify();
+                    })),
             )
-            .child(div().flex_1())
             .child(
                 div()
-                    .text_xs()
-                    .child(i18n::current_language().native),
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag)
+                    .on_mouse_down(gpui_kit::MouseButton::Left, cx.listener(|_, _, window, _| {
+                        window.start_window_move();
+                    })),
+            )
+            .child(self.win_button("win-min", IconName::Minus, WindowControlArea::Min, cx))
+            .child(self.win_button("win-max", IconName::Maximize, WindowControlArea::Max, cx))
+            .child(self.win_button("win-close", IconName::Close, WindowControlArea::Close, cx))
+            .into_any()
+    }
+
+    /// 窗口控制按钮：声明平台原生命中区，点击时也主动调窗口 API
+    fn win_button(&self, id: &str, icon: IconName, area: WindowControlArea, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        div()
+            .window_control_area(area)
+            .child(
+                Button::new(id.to_string())
+                    .icon(icon)
+                    .xsmall()
+                    .ghost()
+                    .on_click(cx.listener(move |_, _, window, cx| {
+                        match area {
+                            WindowControlArea::Min => window.minimize_window(),
+                            WindowControlArea::Max => window.zoom_window(),
+                            WindowControlArea::Close => window.remove_window(),
+                            WindowControlArea::Drag => {}
+                        }
+                        cx.notify();
+                    })),
             )
             .into_any()
     }
 
-    fn render_menu_bar(&self, cx: &mut Context<Self>, border: Rgba) -> gpui_kit::AnyElement {
-        let menus: &[(MenuKind, &str)] = &[
-            (MenuKind::File, "File"),
-            (MenuKind::Edit, "Edit"),
-            (MenuKind::View, "View"),
-            (MenuKind::Insert, "Insert"),
-            (MenuKind::Format, "Format"),
-            (MenuKind::Help, "Help"),
+    /// 汉堡菜单：一级 6 组；悬停只给提示，必须点击才展开二级子菜单
+    fn render_hamburger_menu(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        let groups: &[(MenuKind, &str)] = &[
+            (MenuKind::File, "File"), (MenuKind::Edit, "Edit"),
+            (MenuKind::View, "View"), (MenuKind::Insert, "Insert"),
+            (MenuKind::Format, "Format"), (MenuKind::Help, "Help"),
         ];
         div()
-            .flex()
-            .items_center()
-            .h(px(30.))
-            .px_2()
-            .gap_1()
-            .border_b_1()
-            .border_color(border)
-            .children(menus.iter().map(|(kind, label)| {
+            .absolute()
+            .top(px(38.))
+            .left(px(0.))
+            .w(px(176.))
+            .bg(if self.dark { gpui_kit::rgb(0x2b2b2b) } else { gpui_kit::rgb(0xffffff) })
+            .border_1()
+            .border_color(if self.dark { gpui_kit::rgb(0x454545) } else { gpui_kit::rgb(0xd0d7de) })
+            .rounded_md()
+            .shadow_lg()
+            .p_1()
+            .children(groups.iter().map(|(kind, label)| {
                 let k = *kind;
-                Button::new(format!("menu-{label}"))
+                let active = self.open_menu == Some(k);
+                Button::new(format!("ham-{label}"))
                     .label(*label)
                     .xsmall()
                     .ghost()
+                    .tooltip("点击打开菜单")
+                    .when(active, |b| b.primary())
                     .on_click(cx.listener(move |view, _, _, cx| {
                         view.open_menu = if view.open_menu == Some(k) { None } else { Some(k) };
                         cx.notify();
                     }))
             }))
-            .when_some(self.open_menu, |this, kind| this.child(self.render_menu_items(kind, cx)))
-            .child(div().flex_1())
+            .when_some(self.open_menu, |this, kind| this.child(self.render_submenu(kind, cx)))
             .into_any()
     }
 
-    fn render_menu_items(&self, kind: MenuKind, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+    fn render_submenu(&self, kind: MenuKind, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         let items: Vec<(String, String)> = match kind {
             MenuKind::File => vec![
                 ("新建".into(), "Ctrl+N".into()), ("打开…".into(), "Ctrl+O".into()), ("保存".into(), "Ctrl+S".into()),
@@ -486,9 +612,9 @@ impl AppView {
         };
         div()
             .absolute()
-            .top(px(60.))
-            .left(px(16.))
-            .w(px(200.))
+            .top(px(0.))
+            .left(px(176.))
+            .w(px(250.))
             .bg(if self.dark { gpui_kit::rgb(0x2b2b2b) } else { gpui_kit::rgb(0xffffff) })
             .border_1()
             .border_color(if self.dark { gpui_kit::rgb(0x454545) } else { gpui_kit::rgb(0xd0d7de) })
@@ -509,6 +635,7 @@ impl AppView {
                     .disabled(!enabled)
                     .on_click(cx.listener(move |view, _, window, cx| {
                         view.open_menu = None;
+                        view.ham_open = false;
                         match label_s.as_str() {
                             "新建" => {
                                 let tab = AppView::make_tab("", None, window, cx);
@@ -541,11 +668,68 @@ impl AppView {
             .into_any_element()
     }
 
+    /// 弹层遮罩层：点击遮罩关闭对应弹层（与 ui.html 一致）
+    fn overlay_backdrop(&self, kind: &'static str, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        div()
+            .id(format!("backdrop-{kind}"))
+            .absolute()
+            .inset_0()
+            .bg(gpui_kit::rgb(0x000000).alpha(0.4))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                match kind {
+                    "settings" => view.show_settings = false,
+                    "language" => view.show_language = false,
+                    "about" => view.show_about = false,
+                    _ => {}
+                }
+                cx.notify();
+            }))
+            .into_any()
+    }
+
+    /// 右侧文档编辑框架：文件标签栏 / 工具栏 / 编辑画布都在框架内部
+    fn render_editor_frame(
+        &self,
+        cx: &mut Context<Self>,
+        border: Rgba,
+        active_editor: &Entity<BlockEditorState>,
+        bg: Rgba,
+    ) -> gpui_kit::AnyElement {
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .bg(bg)
+            .child(self.render_tab_bar(cx, border))
+            .child(self.render_toolbar(cx, border))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .when(!self.source_mode, |this| {
+                        this.child(BlockEditor::new(active_editor).min_h_full().p_6())
+                    })
+                    .when(self.source_mode, |this| {
+                        let source = self.active_tab().source.clone();
+                        this.child(
+                            div()
+                                .size_full()
+                                .p_6()
+                                .font_family("Consolas")
+                                .child(Textarea::new(&source).size_full().h_full()),
+                        )
+                    }),
+            )
+            .into_any()
+    }
+
     fn render_tab_bar(&self, cx: &mut Context<Self>, border: Rgba) -> gpui_kit::AnyElement {
         div()
             .flex()
             .items_center()
             .h(px(32.))
+            .flex_shrink_0()
             .bg(if self.dark { gpui_kit::rgb(0x252526) } else { gpui_kit::rgb(0xf6f8fa) })
             .border_b_1()
             .border_color(border)
@@ -554,29 +738,44 @@ impl AppView {
                 let name = tab.meta.name.clone();
                 let idx = i;
                 let dirty = tab.meta.dirty;
-                let can_copy = tab.meta.can_copy_path();
-                // 右键标签：弹出「复制完整路径 / 复制文件名」菜单（PLAN.md §5.7）
-                // 无磁盘路径的未保存标签两项置灰。
-                Button::new(format!("tab-{i}"))
-                    .label(format!("{}{}", if dirty { "● " } else { "" }, name))
-                    .xsmall()
-                    .when(active, |b| b.primary())
-                    .when(!active, |b| b.ghost())
-                    .on_mouse_down(gpui_kit::MouseButton::Right, cx.listener(move |view, _, _, cx| {
-                        // 右键时先切换到目标标签，确保菜单作用于它
-                        view.active = idx;
-                        view.open_menu = None;
-                        cx.notify();
-                    }))
-                    .on_click(cx.listener(move |view, _, _, cx| {
-                        view.active = idx;
-                        view.open_menu = None;
-                        cx.notify();
-                    }))
-                    .context_menu(move |menu, _, _| {
-                        menu.menu_with_enable("复制完整路径", Box::new(CopyFullPath), can_copy)
-                            .menu_with_enable("复制文件名", Box::new(CopyName), can_copy)
-                    })
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
+                    .child(
+                        Button::new(format!("tab-{i}"))
+                            .label(format!("{}{}", if dirty { "● " } else { "" }, name))
+                            .xsmall()
+                            .when(active, |b| b.primary())
+                            .when(!active, |b| b.ghost())
+                            .on_mouse_down(gpui_kit::MouseButton::Right, cx.listener(move |view, ev: &gpui_kit::MouseDownEvent, _, cx| {
+                                view.active = idx;
+                                view.ham_open = false;
+                                view.open_menu = None;
+                                view.ctx_menu = Some((idx, ev.position.x.as_f32(), ev.position.y.as_f32()));
+                                cx.notify();
+                            }))
+                            .on_click(cx.listener(move |view, _, _, cx| {
+                                view.active = idx;
+                                view.ham_open = false;
+                                view.open_menu = None;
+                                cx.notify();
+                            }))
+                    )
+                    .child(
+                        div()
+                            .id(format!("tab-close-{i}"))
+                            .w(px(20.))
+                            .h(px(24.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_xs()
+                            .child("×")
+                            .on_click(cx.listener(move |view, _, _, cx| {
+                                view.close_tab(idx, cx);
+                            })),
+                    )
             }))
             .child(
                 Button::new("tab-add")
@@ -587,6 +786,83 @@ impl AppView {
                         let tab = AppView::make_tab("", None, window, cx);
                         view.tabs.push(tab);
                         view.active = view.tabs.len() - 1;
+                        cx.notify();
+                    })),
+            )
+            .child(div().flex_1())
+            .child(self.render_view_tabs(cx))
+            .into_any()
+    }
+
+    /// 标签右键菜单：只放两项，无路径标签置灰（PLAN.md §5.7）
+    fn render_tab_context_menu(&self, (idx, x, y): (usize, f32, f32), cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        let Some(tab) = self.tabs.get(idx) else { return div().into_any() };
+        let can_copy = tab.meta.can_copy_path();
+        let name = tab.meta.name.clone();
+        let path = tab.meta.full_path();
+        div()
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(180.))
+            .bg(if self.dark { gpui_kit::rgb(0x2b2b2b) } else { gpui_kit::rgb(0xffffff) })
+            .border_1()
+            .border_color(if self.dark { gpui_kit::rgb(0x454545) } else { gpui_kit::rgb(0xd0d7de) })
+            .rounded_md()
+            .shadow_lg()
+            .p_1()
+            .child(
+                Button::new("ctx-fullpath")
+                    .label("复制完整路径")
+                    .xsmall()
+                    .ghost()
+                    .disabled(!can_copy)
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        if let Some(ref p) = path { view.copy_text(p.clone(), cx); }
+                        view.ctx_menu = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("ctx-name")
+                    .label("复制文件名")
+                    .xsmall()
+                    .ghost()
+                    .disabled(!can_copy)
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.copy_text(name.clone(), cx);
+                        view.ctx_menu = None;
+                        cx.notify();
+                    })),
+            )
+            .into_any()
+    }
+
+    /// 编辑框视图标签：位于标签栏右端，与文件标签（多文档）不同层次
+    fn render_view_tabs(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .child(
+                Button::new("view-wysiwyg")
+                    .label("所见即所得")
+                    .xsmall()
+                    .when(!self.source_mode, |b| b.primary())
+                    .when(self.source_mode, |b| b.ghost())
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        if view.source_mode { view.exit_source_mode(window, cx); }
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("view-source")
+                    .label("源码")
+                    .xsmall()
+                    .when(self.source_mode, |b| b.primary())
+                    .when(!self.source_mode, |b| b.ghost())
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        if !view.source_mode { view.enter_source_mode(window, cx); }
                         cx.notify();
                     })),
             )
@@ -627,16 +903,6 @@ impl AppView {
             .child(btn("tb-rule".to_string(), "―", EditorCommand::InsertBlock(BlockKind::HorizontalRule), cx))
             .child(div().flex_1())
             .child(
-                Button::new("tb-source")
-                    .label(if self.source_mode { "所见即所得" } else { "源码" })
-                    .xsmall()
-                    .ghost()
-                    .on_click(cx.listener(|view, _, window, cx| {
-                        if view.source_mode { view.exit_source_mode(window, cx); }
-                        else { view.enter_source_mode(window, cx); }
-                    })),
-            )
-            .child(
                 Button::new("tb-theme")
                     .icon(if self.dark { IconName::Sun } else { IconName::Moon })
                     .xsmall()
@@ -665,21 +931,82 @@ impl AppView {
             .into_any()
     }
 
-    fn render_outline(&self, cx: &mut Context<Self>, border: Rgba) -> gpui_kit::AnyElement {
-        let items = self.active_tab().outline.clone();
+    /// 左侧面板：Project / Outline 双 tab 共用一列
+    fn render_sidebar(&self, cx: &mut Context<Self>, border: Rgba) -> gpui_kit::AnyElement {
         div()
             .w(px(210.))
             .flex_shrink_0()
-            .p_3()
+            .flex()
+            .flex_col()
+            .bg(if self.dark { gpui_kit::rgb(0x252526) } else { gpui_kit::rgb(0xf6f8fa) })
             .border_r_1()
             .border_color(border)
             .child(
                 div()
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_sm()
-                    .mb_2()
-                    .child("大纲 / Outline"),
+                    .flex()
+                    .h(px(32.))
+                    .border_b_1()
+                    .border_color(border)
+                    .child(
+                        Button::new("side-project")
+                            .label("Project")
+                            .xsmall()
+                            .when(self.side_tab_project, |b| b.primary())
+                            .when(!self.side_tab_project, |b| b.ghost())
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.side_tab_project = true;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("side-outline")
+                            .label("Outline")
+                            .xsmall()
+                            .when(!self.side_tab_project, |b| b.primary())
+                            .when(self.side_tab_project, |b| b.ghost())
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.side_tab_project = false;
+                                cx.notify();
+                            })),
+                    ),
             )
+            .when(self.side_tab_project, |this| this.child(self.render_project_tree(cx)))
+            .when(!self.side_tab_project, |this| this.child(self.render_outline_list()))
+            .into_any()
+    }
+
+    /// Project 页：项目文件树，点击 .md 打开标签
+    fn render_project_tree(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        div()
+            .flex_1()
+            .min_h_0()
+            .p_2()
+            .children(project_entries().into_iter().enumerate().map(|(i, (label, path, depth))| {
+                let p = path.clone();
+                div()
+                    .id(format!("ptree-{i}"))
+                    .pl(px(depth as f32 * 14.0))
+                    .py_1()
+                    .text_xs()
+                    .child(label)
+                    .when(p.is_some(), |this| {
+                        this.on_click(cx.listener(move |view, _, window, cx| {
+                            if let Some(ref path) = p {
+                                view.open_file(path.clone(), window, cx);
+                            }
+                        }))
+                    })
+            }))
+            .into_any()
+    }
+
+    /// Outline 页：标题大纲
+    fn render_outline_list(&self) -> gpui_kit::AnyElement {
+        let items = self.active_tab().outline.clone();
+        div()
+            .flex_1()
+            .min_h_0()
+            .p_3()
             .children(items.into_iter().map(|item| {
                 let indent = (item.level.saturating_sub(1) as f32) * 12.0;
                 div()
@@ -708,7 +1035,16 @@ impl AppView {
             .child(div().flex_1())
             .child(format!("{chars} {}", t("status.chars")))
             .child("UTF-8")
-            .child(t("toolbar.wysiwyg"))
+            .child(
+                div()
+                    .id("mode-status")
+                    .text_xs()
+                    .child(if self.source_mode { t("toolbar.source") } else { t("toolbar.wysiwyg") })
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        if view.source_mode { view.exit_source_mode(window, cx); }
+                        else { view.enter_source_mode(window, cx); }
+                    })),
+            )
             .into_any()
     }
 
@@ -858,14 +1194,15 @@ impl AppView {
         div()
             .absolute()
             .inset_0()
-            .bg(gpui_kit::rgb(0x000000).alpha(0.4))
-            .flex()
+                        .flex()
             .items_center()
             .justify_center()
             .child(
                 div()
+                    .id("settings-card")
                     .w(px(760.))
                     .h(px(520.))
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                     .bg(if self.dark { gpui_kit::rgb(0x252526) } else { gpui_kit::rgb(0xffffff) })
                     .rounded_lg()
                     .border_1()
@@ -934,14 +1271,15 @@ impl AppView {
         div()
             .absolute()
             .inset_0()
-            .bg(gpui_kit::rgb(0x000000).alpha(0.4))
-            .flex()
+                        .flex()
             .items_center()
             .justify_center()
             .child(
                 div()
+                    .id("language-card")
                     .w(px(420.))
                     .h(px(460.))
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                     .bg(if self.dark { gpui_kit::rgb(0x252526) } else { gpui_kit::rgb(0xffffff) })
                     .rounded_lg()
                     .p_4()
@@ -974,14 +1312,15 @@ impl AppView {
         div()
             .absolute()
             .inset_0()
-            .bg(gpui_kit::rgb(0x000000).alpha(0.4))
-            .flex()
+                        .flex()
             .items_center()
             .justify_center()
             .child(
                 div()
+                    .id("about-card")
                     .w(px(420.))
                     .p_6()
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                     .bg(if self.dark { gpui_kit::rgb(0x252526) } else { gpui_kit::rgb(0xffffff) })
                     .rounded_lg()
                     .child(div().text_lg().child("🔥 烈火Markdown / FireMarkdown"))
@@ -1003,6 +1342,19 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             markdown_editor::init(cx);
+            // 右键菜单项 action 从 PopupMenu 的 dispatch 路径分发，用全局监听器接住
+            cx.on_action(|_: &CopyFullPath, cx: &mut gpui_kit::App| {
+                if let Some(info) = cx.try_global::<ActiveDocInfo>() {
+                    if let Some(ref path) = info.path {
+                        cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                    }
+                }
+            });
+            cx.on_action(|_: &CopyName, cx: &mut gpui_kit::App| {
+                if let Some(info) = cx.try_global::<ActiveDocInfo>() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(info.name.clone()));
+                }
+            });
             cx.bind_keys([
                 KeyBinding::new("cmd-s", Save, None),
                 KeyBinding::new("cmd-o", Open, None),
@@ -1010,6 +1362,7 @@ fn main() {
                 KeyBinding::new("cmd-shift-s", SaveAs, None),
                 KeyBinding::new("cmd-comma", ShowSettings, None),
                 KeyBinding::new("cmd-/", ToolSourceMode, None),
+                KeyBinding::new("escape", Dismiss, None),
             ]);
             gpui_kit::open_window(
                 WindowOptions {
@@ -1017,6 +1370,11 @@ fn main() {
                         origin: point(px(80.), px(60.)),
                         size: size(px(1280.), px(800.)),
                     })),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("烈火Markdown / FireMarkdown".into()),
+                        appears_transparent: true,
+                        traffic_light_position: None,
+                    }),
                     ..Default::default()
                 },
                 cx,
@@ -1024,4 +1382,52 @@ fn main() {
             )
             .detach_and_log_err(cx);
         });
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[test]
+    fn close_active_tab_before_current_shifts_index() {
+        assert_eq!(closed_active_index(3, 1, 4), 2);
+    }
+
+    #[test]
+    fn close_tab_at_or_after_current_keeps_index() {
+        assert_eq!(closed_active_index(3, 3, 4), 3);
+        assert_eq!(closed_active_index(3, 4, 4), 3);
+    }
+
+    #[test]
+    fn close_last_active_tab_clamps() {
+        assert_eq!(closed_active_index(4, 4, 4), 3);
+        assert_eq!(closed_active_index(2, 2, 2), 1);
+        assert_eq!(closed_active_index(0, 0, 0), 0);
+    }
+
+    #[test]
+    fn project_tree_lists_dirs_then_md_files() {
+        let dir = std::env::temp_dir().join(format!("fm_tree_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join("target")).unwrap();
+        std::fs::create_dir_all(dir.join("tmp")).unwrap();
+        std::fs::write(dir.join("README.md"), "# hi").unwrap();
+        std::fs::write(dir.join("notes.txt"), "ignored").unwrap();
+
+        let entries = project_entries_in(&dir);
+        let names: Vec<&str> = entries.iter().map(|e| e.0.as_str()).collect();
+        assert!(names.contains(&"src/"), "目录应列出: {names:?}");
+        assert!(names.contains(&"README.md"), "md 文件应列出: {names:?}");
+        assert!(!names.contains(&"target/"), "target 应被忽略");
+        assert!(!names.contains(&"tmp/"), "tmp 应被忽略");
+        assert!(!names.contains(&"notes.txt"), "非 md 文件应被忽略");
+
+        let dirs: Vec<_> = entries.iter().filter(|e| e.1.is_none()).collect();
+        let files: Vec<_> = entries.iter().filter(|e| e.1.is_some()).collect();
+        assert_eq!(files.len(), 1, "只应有一个 md 文件");
+        assert!(dirs.iter().any(|d| d.2 == 0), "根节点层级应为 0");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -11,6 +11,10 @@
 # ===== 安装包输出产物（保留 installer/setup.iss 源码） =====
 /installer/output/
 
+# ===== Python 测试缓存 =====
+__pycache__/
+*.pyc
+
 # ===== 编辑器 / 系统文件 =====
 .vscode/
 .idea/
