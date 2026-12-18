@@ -1,0 +1,50 @@
+[package]
+name = "firemarkdown"
+version = "1.0.0"
+edition = "2024"
+description = "烈火Markdown - WYSIWYG Markdown editor with Mermaid support"
+license = "Apache-2.0"
+
+[[bin]]
+name = "firemarkdown"
+path = "src/main.rs"
+
+[dependencies]
+# UI 框架：gpui-kit 0.13（gpui-component 0.13 + GPUI 快照）
+gpui-kit = { version = "0.13", default-features = false, features = ["gpui-pre", "component", "assets"] }
+# WYSIWYG Markdown 块编辑器内核（crates.io 正式版 Apache-2.0）
+gpui-kit-markdown-editor = { version = "0.6.0", default-features = false, features = ["gpui-pre"] }
+
+# Mermaid 纯 Rust 渲染（MIT/Apache-2.0）
+merman = "0.12.5"
+
+# 序列化与配置
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "6"
+
+# 编码探测与处理
+encoding_rs = "0.8"
+
+# 日志（SizeRollingWriter 策略在代码内实现）
+tracing = "0.1"
+
+# Windows 平台 API（文件关联/单实例/剪贴板/语言）
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_Globalization",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 0

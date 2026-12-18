@@ -1,0 +1,11 @@
+# FireMarkdown 编译配置
+# gpui-pre 0.3.16 使用 nightly 的 DropGuard 特性，需在 crate 层注入 feature 声明，
+# 这样无需升级用户全局工具链（rustup default 保持现有 nightly 即可）。
+[env]
+RUSTC_BOOTSTRAP = "1"
+
+[build]
+rustflags = [
+    "-Zcrate-attr=feature(drop_guard)",
+    "-Zcrate-attr=feature(trim_prefix_suffix)",
+]

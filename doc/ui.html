@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FireMarkdown（烈火Markdown）— WYSIWYG UI 设计稿</title>
+<style>
+/* ============ 主题变量 ============ */
+:root {
+  --bg: #ffffff; --bg-subtle: #f6f8fa; --bg-elevated: #ffffff; --bg-hover: #eef1f5;
+  --bg-active: #e4e9f0; --border: #d8dee4; --border-soft: #eaeef2;
+  --text: #1f2328; --text-muted: #656d76; --text-faint: #8c959f;
+  --accent: #2f6feb; --accent-soft: #ddf4ff; --accent-text: #0969da;
+  --success: #1a7f37; --danger: #cf222e; --warning: #9a6700;
+  --code-bg: #f6f8fa; --code-text: #24292f; --shadow: 0 8px 28px rgba(31,35,40,.16);
+  --titlebar: #f6f8fa; --scrollbar: #c9d1d9; --canvas: #ffffff;
+  --font-ui: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+  --font-md: "Segoe UI", "Microsoft YaHei", "PingFang SC", Georgia, serif;
+}
+[data-theme="dark"] {
+  --bg: #0d1117; --bg-subtle: #161b22; --bg-elevated: #161b22; --bg-hover: #21262d;
+  --bg-active: #30363d; --border: #30363d; --border-soft: #21262d;
+  --text: #e6edf3; --text-muted: #8b949e; --text-faint: #6e7681;
+  --accent: #4493f8; --accent-soft: #13294b; --accent-text: #58a6ff;
+  --success: #3fb950; --danger: #f85149; --warning: #d29922;
+  --code-bg: #161b22; --code-text: #e6edf3; --shadow: 0 8px 28px rgba(0,0,0,.5);
+  --titlebar: #161b22; --scrollbar: #30363d; --canvas: #0d1117;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { font-family: var(--font-ui); font-size: 13px; color: var(--text); background: var(--bg); overflow: hidden; }
+.app { height: 100vh; display: flex; flex-direction: column; }
+
+/* 标题栏 */
+.titlebar { height: 38px; flex: none; background: var(--titlebar); border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; padding-left: 12px; user-select: none; }
+.app-icon { width: 18px; height: 18px; margin-right: 9px; }
+.app-name { font-weight: 600; font-size: 12.5px; letter-spacing: .2px; }
+.doc-title { margin-left: 14px; color: var(--text-muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.doc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.win-controls { margin-left: auto; height: 100%; display: flex; }
+.win-btn { width: 44px; height: 100%; display: grid; place-items: center; color: var(--text-muted); background: none; border: 0; }
+.win-btn:hover { background: var(--bg-hover); }
+.win-btn.close:hover { background: #c42b1c; color: #fff; }
+.win-btn svg { width: 11px; height: 11px; }
+
+/* 菜单栏 */
+.menubar { height: 30px; flex: none; display: flex; align-items: center; padding: 0 6px; background: var(--bg); border-bottom: 1px solid var(--border-soft); user-select: none; }
+.menu-root { position: relative; }
+.menu-label { padding: 5px 11px; border-radius: 5px; cursor: default; font-size: 12.5px; }
+.menu-label:hover, .menu-root.open .menu-label { background: var(--bg-hover); }
+.menu-label u { text-decoration: none; }
+.menu-pop { display: none; position: absolute; top: 27px; left: 0; min-width: 250px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 5px; z-index: 50; }
+.menu-root.open .menu-pop { display: block; }
+.menu-item { display: flex; align-items: center; height: 29px; padding: 0 9px; border-radius: 5px; cursor: default; gap: 10px; white-space: nowrap; }
+.menu-item:hover { background: var(--accent); color: #fff; }
+.menu-item:hover .mi-key, .menu-item:hover .submenu-arrow { color: rgba(255,255,255,.8); }
+.mi-icon { width: 15px; height: 15px; flex: none; text-align: center; opacity: .85; font-size: 13px; }
+.mi-text { flex: 1; font-size: 12.5px; }
+.mi-key { color: var(--text-faint); font-size: 11px; }
+.mi-check { width: 15px; flex: none; text-align: center; color: var(--accent-text); }
+.menu-sep { height: 1px; background: var(--border-soft); margin: 5px 8px; }
+.submenu-arrow { margin-left: auto; color: var(--text-faint); font-size: 11px; }
+
+/* ============ 工具栏 ============ */
+.toolbar { height: 42px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 10px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; user-select: none; }
+.toolbar::-webkit-scrollbar { height: 0; }
+.tb-btn { width: 29px; height: 29px; flex: none; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-muted); cursor: pointer; position: relative; }
+.tb-btn:hover { background: var(--bg-hover); color: var(--text); }
+.tb-btn:active, .tb-btn.active { background: var(--accent-soft); color: var(--accent-text); }
+.tb-btn svg { width: 16px; height: 16px; }
+.tb-btn .txt { font-size: 11.5px; font-weight: 700; }
+.tb-btn[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 33px; left: 50%; transform: translateX(-50%); background: #24292f; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 5px; white-space: nowrap; z-index: 60; pointer-events: none; }
+.tb-sep { width: 1px; height: 19px; background: var(--border); margin: 0 6px; flex: none; }
+.tb-spacer { flex: 1; }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex: none; }
+.seg button { height: 27px; padding: 0 10px; border: 0; background: var(--bg); color: var(--text-muted); cursor: pointer; font-size: 11.5px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button:hover { background: var(--bg-hover); }
+.seg button.active { background: var(--accent-soft); color: var(--accent-text); }
+
+/* ============ 主体 ============ */
+.main { flex: 1; display: flex; min-height: 0; }
+.sidebar { width: 226px; flex: none; background: var(--bg-subtle); border-right: 1px solid var(--border); display: flex; flex-direction: column; transition: width .18s ease; overflow: hidden; }
+.sidebar.collapsed { width: 0; border-right: 0; }
+.panel-head { height: 36px; flex: none; display: flex; align-items: center; padding: 0 12px; font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border-soft); }
+.panel-head svg { width: 14px; height: 14px; margin-right: 7px; }
+.toc { overflow-y: auto; padding: 8px 6px; flex: 1; }
+.toc-item { display: flex; align-items: center; height: 27px; padding: 0 8px; border-radius: 5px; color: var(--text-muted); cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc-item:hover { background: var(--bg-hover); color: var(--text); }
+.toc-item.h1 { font-weight: 600; color: var(--text); }
+.toc-item.h2 { padding-left: 20px; }
+.toc-item.h3 { padding-left: 34px; font-size: 11.5px; }
+.toc-item .num { width: 16px; height: 16px; flex: none; margin-right: 6px; border-radius: 4px; background: var(--bg-active); display: grid; place-items: center; font-size: 9px; color: var(--text-muted); }
+.sidebar-foot { flex: none; border-top: 1px solid var(--border-soft); padding: 10px 12px; font-size: 11px; color: var(--text-faint); line-height: 1.7; }
+.stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-subtle); }
+.tabbar { height: 35px; flex: none; display: flex; align-items: stretch; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
+.tab { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-right: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: 12px; min-width: 150px; }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.tab .x { margin-left: auto; color: var(--text-faint); font-size: 14px; }
+.tab-add { display: grid; place-items: center; width: 34px; color: var(--text-muted); font-size: 17px; }
+.tabbar .mode-tip { margin-left: auto; display: flex; align-items: center; padding: 0 14px; font-size: 11px; color: var(--text-muted); gap: 6px; }
+.tabbar .mode-tip b { color: var(--accent-text); }
+.tab { user-select: none; cursor: pointer; }
+.tab:hover { background: var(--bg-hover); }
+.tab.active { box-shadow: inset 0 2px 0 var(--accent); }
+
+/* ============ 标签页右键菜单（Copy Full Path / Copy Name） ============ */
+.tabctx { position: fixed; z-index: 110; min-width: 178px; padding: 5px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); display: none; }
+.tabctx.show { display: block; }
+.tabctx .ctx-item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 9px; border-radius: 5px; font-size: 12px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.tabctx .ctx-item:hover:not(.disabled) { background: var(--accent); color: #fff; }
+.tabctx .ctx-item.disabled { color: var(--text-faint); cursor: not-allowed; }
+.tabctx .ctx-item .ci-icon { width: 15px; text-align: center; opacity: .85; }
+.tabctx .ctx-sep { height: 1px; margin: 4px 2px; background: var(--border-soft); }
+
+/* ============ WYSIWYG 画布 ============ */
+.canvas-scroll { flex: 1; overflow-y: auto; padding: 30px 20px 100px; }
+.canvas { max-width: 820px; margin: 0 auto; background: var(--canvas); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 46px 62px 80px; min-height: 100%; }
+.doc {
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", Georgia, serif;
+  font-size: 15px; line-height: 1.8; color: var(--text); outline: none;
+}
+.doc [contenteditable="true"]:focus { outline: none; }
+.doc [contenteditable="true"]:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: 3px; }
+
+/* 块悬停手柄（Typora 式） */
+.block { position: relative; }
+.block > .handle { position: absolute; left: -40px; top: 2px; display: none; gap: 2px; }
+.block:hover > .handle { display: flex; }
+.handle span { width: 18px; height: 22px; display: grid; place-items: center; color: var(--text-faint); cursor: grab; font-size: 13px; border-radius: 4px; }
+.handle span:hover { background: var(--bg-hover); color: var(--text); }
+
+/* 行内样式 */
+.doc h1, .doc h2, .doc h3, .doc h4 { font-weight: 700; line-height: 1.3; margin: 1.5em 0 .6em; }
+.doc h1 { font-size: 30px; padding-bottom: .3em; border-bottom: 1px solid var(--border); margin-top: 0; }
+.doc h2 { font-size: 21px; padding-bottom: .28em; border-bottom: 1px solid var(--border-soft); }
+.doc h3 { font-size: 17px; }
+.doc p { margin: .8em 0; }
+.doc strong { font-weight: 700; }
+.doc em { font-style: italic; }
+.doc a { color: var(--accent-text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.doc ul, .doc ol { margin: .7em 0; padding-left: 1.7em; }
+.doc li { margin: .2em 0; }
+.doc li::marker { color: var(--text-muted); }
+.doc blockquote { margin: 1.1em 0; padding: .6em 1.1em; border-left: 4px solid var(--accent); background: var(--bg-subtle); border-radius: 0 6px 6px 0; color: var(--text-muted); }
+.doc blockquote p { margin: 0; }
+.doc code { font-family: var(--font-mono); font-size: .87em; background: var(--code-bg); border-radius: 5px; padding: .1em .35em; }
+.doc mark { background: #fff8c5; border-radius: 3px; padding: 0 2px; }
+[data-theme="dark"] .doc mark { background: #5c4b00; color: #f0e6b0; }
+
+/* 代码块 */
+.codeblock { position: relative; margin: 1.1em 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); font-family: var(--font-mono); }
+.codeblock .cb-head { height: 30px; display: flex; align-items: center; padding: 0 12px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); font-family: var(--font-ui); font-size: 11px; color: var(--text-muted); }
+.codeblock .cb-head .cb-lang { color: var(--accent-text); font-weight: 600; }
+.codeblock .cb-head .cb-actions { margin-left: auto; display: flex; gap: 10px; }
+.codeblock .cb-head .cb-actions span { cursor: pointer; }
+.codeblock pre { margin: 0; padding: 13px 16px; font-size: 12.5px; line-height: 1.65; color: var(--code-text); background: var(--code-bg); white-space: pre-wrap; outline: none; }
+[data-theme="dark"] .codeblock pre { background: #0d1117; }
+
+/* 表格 */
+.doc table { border-collapse: collapse; width: 100%; margin: 1.1em 0; font-size: 13.5px; }
+.doc th, .doc td { border: 1px solid var(--border); padding: 7px 11px; text-align: left; }
+.doc th { background: var(--bg-subtle); font-weight: 600; }
+.doc tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-subtle) 55%, transparent); }
+.doc td:hover { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+.table-tools { display: flex; gap: 4px; margin: -6px 0 8px; justify-content: flex-end; }
+.table-tools span { font-size: 11px; color: var(--text-faint); border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; cursor: pointer; }
+
+/* 任务列表 */
+.doc .task { list-style: none; padding-left: 4px; }
+.doc .task li { display: flex; align-items: center; gap: 9px; }
+.doc .task input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+/* Mermaid 图块 */
+.mermaid-block { position: relative; margin: 1.2em 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); padding: 16px 16px 12px; }
+.mermaid-block .mm-badge { position: absolute; top: 9px; right: 11px; font-size: 10px; color: var(--text-faint); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 1px 8px; cursor: pointer; }
+.mermaid-block .mm-badge:hover { color: var(--accent-text); border-color: var(--accent); }
+.mermaid-block svg { max-width: 100%; height: auto; display: block; margin: 6px auto 0; }
+.mermaid-edit { display: none; margin-top: 8px; }
+.mermaid-edit textarea { width: 100%; min-height: 92px; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: var(--code-text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; resize: vertical; outline: none; }
+.mermaid-edit textarea:focus { border-color: var(--accent); }
+.mermaid-edit .me-tip { font-size: 10.5px; color: var(--text-faint); margin-top: 4px; }
+
+.doc hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
+.doc .formula { font-family: Georgia, serif; font-style: italic; }
+.doc .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-family: var(--font-ui); font-weight: 600; }
+.doc .badge.ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.doc .badge.warn { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+
+/* 光标占位提示 */
+.doc [data-ph]:empty::before { content: attr(data-ph); color: var(--text-faint); }
+
+/* 源码模式 */
+.source-mode { display: none; flex: 1; min-height: 0; background: var(--bg); overflow: hidden; }
+.source-mode.show { display: flex; }
+.source-mode .src-wrap { flex: 1; display: flex; min-height: 0; }
+.src-gutter { width: 46px; flex: none; padding: 14px 8px 14px 0; text-align: right; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75; color: var(--text-faint); border-right: 1px solid var(--border-soft); overflow: hidden; user-select: none; }
+.src-gutter div { height: 21.9px; }
+.src-editor { flex: 1; padding: 14px 18px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; overflow-y: auto; outline: none; color: var(--code-text); }
+.tok-head { color: #0550ae; font-weight: 700; } .tok-key { color: #cf222e; }
+[data-theme="dark"] .tok-head { color: #79c0ff; } [data-theme="dark"] .tok-key { color: #ff7b72; }
+
+/* 状态栏 */
+.statusbar { height: 25px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--titlebar); border-top: 1px solid var(--border); color: var(--text-muted); font-size: 11px; user-select: none; }
+.statusbar .s-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+.statusbar b { color: var(--text); font-weight: 600; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); display: inline-block; margin-right: 5px; }
+#modeStatus { color: var(--accent-text); font-weight: 600; cursor: pointer; }
+
+.toast { position: fixed; bottom: 42px; left: 50%; transform: translateX(-50%) translateY(12px); background: #24292f; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 12px; box-shadow: var(--shadow); opacity: 0; transition: .2s; pointer-events: none; z-index: 100; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 语言选择弹层 */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 90; place-items: center; }
+.overlay.show { display: grid; }
+.lang-dialog { width: 560px; max-height: 76vh; display: flex; flex-direction: column; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.lang-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--border-soft); }
+.lang-head h3 { font-size: 15px; margin-bottom: 4px; }
+.lang-head p { font-size: 11px; color: var(--text-muted); line-height: 1.6; }
+.lang-search { margin-top: 12px; width: 100%; height: 32px; padding: 0 11px; font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; outline: none; }
+.lang-search:focus { border-color: var(--accent); }
+.lang-list { overflow-y: auto; padding: 6px; flex: 1; }
+.lang-item { display: flex; align-items: center; gap: 11px; height: 34px; padding: 0 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.lang-item:hover { background: var(--bg-hover); }
+.lang-item .native { min-width: 150px; font-weight: 600; }
+.lang-item .en { color: var(--text-muted); font-size: 11.5px; }
+.lang-item .sel { margin-left: auto; color: var(--accent-text); font-weight: 700; }
+.lang-item .rtl-tag { font-size: 9px; color: var(--warning); border: 1px solid var(--border); border-radius: 8px; padding: 0 5px; }
+.lang-foot { padding: 11px 18px; border-top: 1px solid var(--border-soft); font-size: 11px; color: var(--text-faint); display: flex; align-items: center; gap: 8px; }
+.lang-foot .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
+#langOverlay { z-index: 95; }
+
+/* ============ 设置对话框 ============ */
+.settings-dialog { width: 880px; max-width: 94vw; height: 620px; max-height: 90vh; display: flex; flex-direction: column; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.settings-head { height: 52px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border-soft); }
+.settings-head .sh-title { display: flex; align-items: center; gap: 8px; }
+.settings-head h3 { font-size: 15px; }
+.sh-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); opacity: 0; }
+.sh-dot.show { opacity: 1; }
+.setting-search { margin-left: auto; width: 260px; height: 31px; padding: 0 11px; font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; outline: none; }
+.setting-search:focus { border-color: var(--accent); }
+.sh-close { width: 28px; height: 28px; display: grid; place-items: center; font-size: 19px; color: var(--text-muted); cursor: pointer; border-radius: 6px; }
+.sh-close:hover { background: var(--bg-hover); color: var(--text); }
+.settings-body { flex: 1; display: flex; min-height: 0; }
+.settings-nav { width: 174px; flex: none; padding: 8px; background: var(--bg-subtle); border-right: 1px solid var(--border); overflow-y: auto; }
+.settings-nav-item { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.settings-nav-item:hover { background: var(--bg-hover); color: var(--text); }
+.settings-nav-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.settings-nav-item .ni { width: 16px; text-align: center; font-size: 14px; }
+.settings-content { flex: 1; min-width: 0; overflow-y: auto; padding: 6px 20px 22px; }
+.settings-pane { display: none; }
+.settings-pane.active { display: block; }
+.settings-pane h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--text-muted); margin: 18px 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--border-soft); }
+.settings-pane h4:first-child { margin-top: 10px; }
+.srow { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); }
+.srow.hidden { display: none; }
+.slabel { flex: 1; min-width: 0; font-size: 12.5px; }
+.slabel .sdesc { display: block; font-size: 10.5px; color: var(--text-faint); margin-top: 2px; line-height: 1.45; }
+.sctrl { flex: none; display: flex; align-items: center; gap: 8px; }
+.rb { font-size: 9.5px; color: var(--warning); border: 1px solid var(--border); border-radius: 8px; padding: 1px 6px; white-space: nowrap; }
+.switch { width: 34px; height: 19px; border-radius: 11px; background: var(--border); position: relative; cursor: pointer; transition: background .15s; flex: none; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch.on { background: var(--accent); }
+.switch.on::after { left: 17px; }
+.seg.sm button { height: 25px; padding: 0 9px; font-size: 11px; }
+.ssel { height: 28px; min-width: 128px; padding: 0 7px; font-size: 11.5px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; outline: none; font-family: var(--font-ui); }
+.ssel:focus { border-color: var(--accent); }
+.sinp { height: 28px; width: 210px; padding: 0 8px; font-size: 11.5px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; outline: none; font-family: var(--font-ui); }
+.sinp:focus { border-color: var(--accent); }
+.sbtn { height: 27px; padding: 0 10px; font-size: 11.5px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-family: var(--font-ui); }
+.sbtn:hover { background: var(--bg-hover); }
+.swatches { display: flex; gap: 6px; }
+.swatches i { width: 19px; height: 19px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+.swatches i.active { border-color: var(--text); }
+.hk-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.hk-table th { text-align: left; color: var(--text-muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.hk-table td { padding: 6px 8px; border-bottom: 1px solid var(--border-soft); }
+.hk-key { font-family: var(--font-mono); font-size: 11px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; }
+.hk-edit { font-size: 11px; color: var(--accent-text); cursor: pointer; }
+.about-box { display: flex; gap: 14px; align-items: center; padding: 12px 0 18px; }
+.about-logo { width: 54px; height: 54px; border-radius: 13px; background: var(--accent-soft); display: grid; place-items: center; }
+.about-logo svg { width: 30px; height: 30px; }
+.about-box .ab-title { font-size: 16px; font-weight: 700; }
+.about-box .ab-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+.settings-foot { height: 54px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-top: 1px solid var(--border-soft); background: var(--bg-subtle); }
+.sf-tip { font-size: 11px; color: var(--warning); margin-right: auto; }
+.btn { height: 30px; padding: 0 14px; font-size: 11.5px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-family: var(--font-ui); }
+.btn:hover { background: var(--bg-hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 6px; border: 3px solid var(--bg); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 标题栏 -->
+  <div class="titlebar">
+    <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="#2f6feb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+    <span class="app-name">FireMarkdown <span style="font-weight:400;color:var(--text-muted)">烈火Markdown</span></span>
+    <span class="doc-title"><span class="doc-dot"></span> 实时通信架构设计.md — 已保存</span>
+    <div class="win-controls">
+      <button class="win-btn"><svg viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.1"/></svg></button>
+      <button class="win-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button>
+      <button class="win-btn close"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.1"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 菜单栏 -->
+  <div class="menubar" id="menubar">
+    <div class="menu-root"><div class="menu-label"><u>F</u>ile</div><div class="menu-pop">
+      <div class="menu-item" data-act="新建"><span class="mi-icon">＋</span><span class="mi-text">新建</span><span class="mi-key">Ctrl+N</span></div>
+      <div class="menu-item" data-act="打开"><span class="mi-icon">📂</span><span class="mi-text">打开文件…</span><span class="mi-key">Ctrl+O</span></div>
+      <div class="menu-item"><span class="mi-icon">◷</span><span class="mi-text">打开最近的文件</span><span class="submenu-arrow">▸</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="保存"><span class="mi-icon">💾</span><span class="mi-text">保存</span><span class="mi-key">Ctrl+S</span></div>
+      <div class="menu-item" data-act="另存为"><span class="mi-icon">🗃</span><span class="mi-text">另存为…</span><span class="mi-key">Ctrl+Shift+S</span></div>
+      <div class="menu-item"><span class="mi-check">✓</span><span class="mi-text">自动保存</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="导出"><span class="mi-icon">⇩</span><span class="mi-text">导出 HTML / PDF / 长图</span><span class="submenu-arrow">▸</span></div>
+      <div class="menu-item" data-act="打印"><span class="mi-icon">🖨</span><span class="mi-text">打印</span><span class="mi-key">Ctrl+P</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="设置"><span class="mi-icon">⚙</span><span class="mi-text">设置…</span><span class="mi-key">Ctrl+,</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="退出"><span class="mi-icon"></span><span class="mi-text">退出</span><span class="mi-key">Alt+F4</span></div>
+    </div></div>
+    <div class="menu-root"><div class="menu-label"><u>E</u>dit</div><div class="menu-pop">
+      <div class="menu-item"><span class="mi-icon">↶</span><span class="mi-text">撤销（按词分组）</span><span class="mi-key">Ctrl+Z</span></div>
+      <div class="menu-item"><span class="mi-icon">↷</span><span class="mi-text">重做</span><span class="mi-key">Ctrl+Y</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">剪切 / 复制 / 粘贴</span><span class="mi-key">Ctrl+X/C/V</span></div>
+      <div class="menu-item" data-act="查找"><span class="mi-icon">⌕</span><span class="mi-text">查找</span><span class="mi-key">Ctrl+F</span></div>
+      <div class="menu-item" data-act="替换"><span class="mi-icon">⇄</span><span class="mi-text">替换</span><span class="mi-key">Ctrl+H</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">全选</span><span class="mi-key">Ctrl+A</span></div>
+    </div></div>
+    <div class="menu-root"><div class="menu-label"><u>V</u>iew</div><div class="menu-pop">
+      <div class="menu-item" data-act="wysiwyg"><span class="mi-check">✓</span><span class="mi-text">所见即所得（默认）</span></div>
+      <div class="menu-item" data-act="source"><span class="mi-icon">‹/›</span><span class="mi-text">源码模式</span><span class="mi-key">Ctrl+/</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="大纲"><span class="mi-icon">☰</span><span class="mi-text">标题大纲</span><span class="mi-key">Ctrl+Shift+O</span></div>
+      <div class="menu-item"><span class="mi-icon">⋮</span><span class="mi-text">块手柄（拖拽/折叠）</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="浅色"><span class="mi-icon">☀</span><span class="mi-text">浅色主题</span></div>
+      <div class="menu-item" data-act="深色"><span class="mi-icon">☾</span><span class="mi-text">深色主题</span></div>
+      <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">跟随系统</span><span class="mi-check">✓</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="语言"><span class="mi-icon">🌐</span><span class="mi-text">界面语言 / Language</span><span class="submenu-arrow">▸</span></div>
+      <div class="menu-item" data-act="专注"><span class="mi-icon">⛶</span><span class="mi-text">专注模式</span><span class="mi-key">F11</span></div>
+    </div></div>
+    <div class="menu-root"><div class="menu-label"><u>I</u>nsert</div><div class="menu-pop">
+      <div class="menu-item" data-act="heading"><span class="mi-icon">H</span><span class="mi-text">标题 H1 / H2 / H3</span><span class="mi-key">Ctrl+Alt+1~3</span></div>
+      <div class="menu-item" data-act="粗体"><span class="mi-icon">B</span><span class="mi-text">粗体</span><span class="mi-key">Ctrl+B</span></div>
+      <div class="menu-item" data-act="斜体"><span class="mi-icon">I</span><span class="mi-text">斜体</span><span class="mi-key">Ctrl+I</span></div>
+      <div class="menu-item" data-act="删除线"><span class="mi-icon">S</span><span class="mi-text">删除线</span><span class="mi-key">Ctrl+Shift+X</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="行内代码"><span class="mi-icon">&lt;/&gt;</span><span class="mi-text">行内代码</span><span class="mi-key">Ctrl+E</span></div>
+      <div class="menu-item" data-act="代码块"><span class="mi-icon">{ }</span><span class="mi-text">代码块</span></div>
+      <div class="menu-item" data-act="链接"><span class="mi-icon">🔗</span><span class="mi-text">链接</span><span class="mi-key">Ctrl+K</span></div>
+      <div class="menu-item" data-act="图片"><span class="mi-icon">▣</span><span class="mi-text">图片…</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="无序列表"><span class="mi-icon">•</span><span class="mi-text">无序 / 有序列表</span></div>
+      <div class="menu-item" data-act="任务列表"><span class="mi-icon">☑</span><span class="mi-text">任务列表</span><span class="mi-key">Ctrl+Shift+L</span></div>
+      <div class="menu-item" data-act="表格"><span class="mi-icon">▦</span><span class="mi-text">表格</span></div>
+      <div class="menu-item" data-act="引用"><span class="mi-icon">❝</span><span class="mi-text">引用</span></div>
+      <div class="menu-item" data-act="分割线"><span class="mi-icon">—</span><span class="mi-text">分割线</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="Mermaid 图"><span class="mi-icon">⬡</span><span class="mi-text">Mermaid 图…</span></div>
+      <div class="menu-item" data-act="公式"><span class="mi-icon">𝛴</span><span class="mi-text">数学公式</span></div>
+      <div class="menu-item" data-act="脚注"><span class="mi-icon">¹</span><span class="mi-text">脚注</span></div>
+    </div></div>
+    <div class="menu-root"><div class="menu-label"><u>F</u>ormat</div><div class="menu-pop">
+      <div class="menu-item" data-act="粗体"><span class="mi-icon">B</span><span class="mi-text">粗体 / 斜体 / 删除线 / 高亮</span></div>
+      <div class="menu-item" data-act="heading"><span class="mi-icon">H</span><span class="mi-text">标题级别</span></div>
+      <div class="menu-item" data-act="表格"><span class="mi-icon">▦</span><span class="mi-text">表格行列操作</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item"><span class="mi-icon"></span><span class="mi-text">自动排版（中英文间距）</span></div>
+    </div></div>
+    <div class="menu-root"><div class="menu-label"><u>H</u>elp</div><div class="menu-pop">
+      <div class="menu-item" data-act="快捷键"><span class="mi-icon">⌨</span><span class="mi-text">快捷键速查 / 输入规则</span><span class="mi-key">F1</span></div>
+      <div class="menu-item" data-act="快捷键设置"><span class="mi-icon">⌨</span><span class="mi-text">自定义快捷键…</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-item" data-act="检查更新"><span class="mi-icon">↻</span><span class="mi-text">检查更新…</span></div>
+      <div class="menu-item" data-act="关于"><span class="mi-icon">ⓘ</span><span class="mi-text">关于 FireMarkdown</span></div>
+    </div></div>
+  </div>
+
+  <!-- 工具栏 -->
+  <div class="toolbar">
+    <button class="tb-btn" data-tip="撤销 Ctrl+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="tb-btn" data-tip="重做 Ctrl+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" data-tip="标题 H1" data-act="H1"><span class="txt">H1</span></button>
+    <button class="tb-btn" data-tip="标题 H2" data-act="H2"><span class="txt">H2</span></button>
+    <button class="tb-btn" data-tip="标题 H3" data-act="H3"><span class="txt">H3</span></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" data-tip="粗体 Ctrl+B" data-act="粗体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 4h7a4 4 0 0 1 0 8H6zM6 12h8a4 4 0 0 1 0 8H6z"/></svg></button>
+    <button class="tb-btn" data-tip="斜体 Ctrl+I" data-act="斜体"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 4h-9M14 20H5M15 4L9 20"/></svg></button>
+    <button class="tb-btn" data-tip="删除线 Ctrl+Shift+X" data-act="删除线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M7 8a4 4 0 0 1 8 0M9 16a4 4 0 0 0 8 0"/></svg></button>
+    <button class="tb-btn" data-tip="高亮 Ctrl+Shift+H" data-act="高亮"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/></svg></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" data-tip="行内代码 Ctrl+E" data-act="行内代码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6L2 12l6 6M16 6l6 6-6 6"/></svg></button>
+    <button class="tb-btn" data-tip="代码块" data-act="代码块"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l-2 3 2 3M16 9l2 3-2 3"/></svg></button>
+    <button class="tb-btn" data-tip="链接 Ctrl+K" data-act="链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+    <button class="tb-btn" data-tip="图片" data-act="图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" data-tip="列表" data-act="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg></button>
+    <button class="tb-btn" data-tip="任务列表" data-act="任务列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1"/><path d="M5 7.5l1.5 1.5L8.5 6M14 7h7M3 16h7M14 16h7"/></svg></button>
+    <button class="tb-btn" data-tip="引用" data-act="引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17h3l2-4V5H5v8h3zM15 17h3l2-4V5h-6v8h3z"/></svg></button>
+    <button class="tb-btn" data-tip="表格" data-act="表格"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></button>
+    <button class="tb-btn" data-tip="分割线" data-act="分割线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/></svg></button>
+    <button class="tb-btn" data-tip="Mermaid 图" data-act="Mermaid 图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><path d="M9 5.5h6M6 8v8h9"/></svg></button>
+    <button class="tb-btn" data-tip="公式" data-act="公式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18c3 0 4-12 8-12s5 12 8 12M7 14h10"/></svg></button>
+    <button class="tb-btn" data-tip="查找 Ctrl+F" data-act="查找"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M21 21l-4-4"/></svg></button>
+    <div class="tb-spacer"></div>
+    <div class="seg" id="modeSeg">
+      <button class="active" data-mode="wysiwyg" title="所见即所得">所见即所得</button>
+      <button data-mode="source" title="源码模式">源码</button>
+    </div>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="langBtn" data-tip="界面语言 / Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></button>
+    <button class="tb-btn" id="themeBtn" data-tip="切换深色/浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <button class="tb-btn" id="settingsBtn" data-tip="设置 Ctrl+,"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 0 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 0 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
+  </div>
+
+  <!-- 主体 -->
+  <div class="main">
+    <aside class="sidebar" id="sidebar">
+      <div class="panel-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>标题大纲</div>
+      <div class="toc">
+        <div class="toc-item h1"><span class="num">1</span>项目实时通信架构设计</div>
+        <div class="toc-item h2"><span class="num">1</span>架构概览</div>
+        <div class="toc-item h2"><span class="num">2</span>模块对比</div>
+        <div class="toc-item h2"><span class="num">3</span>核心代码</div>
+        <div class="toc-item h3"><span class="num">3.1</span>推流管线</div>
+        <div class="toc-item h2"><span class="num">4</span>数据流</div>
+        <div class="toc-item h2"><span class="num">5</span>待办事项</div>
+      </div>
+      <div class="sidebar-foot">共 7 个标题 · 点击跳转<br>格式：所见即所得，无 Markdown 符号</div>
+    </aside>
+
+    <div class="stage">
+      <div class="tabbar">
+        <div class="tab active" data-name="实时通信架构设计.md" data-path="D:\work\ragingfire-project\markdown-edit\实时通信架构设计.md"><span class="dot"></span>实时通信架构设计.md<span class="x">×</span></div>
+        <div class="tab-add">+</div>
+        <div class="mode-tip">✎ 当前：<b id="modeLabel">所见即所得</b>（直接在上编辑，看不到 # 与 **）</div>
+      </div>
+
+      <!-- WYSIWYG 画布 -->
+      <div class="canvas-scroll">
+        <div class="canvas">
+          <div class="doc" id="doc" contenteditable="true" spellcheck="false">
+            <div class="block"><div class="handle"><span title="拖拽排序">⠿</span><span title="折叠">⌄</span></div><h1>项目实时通信架构设计</h1></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>这是一份<strong>实时语音 AI 系统</strong>的设计文档。所见即所得编辑——文字、样式直接呈现，<em>没有 Markdown 符号</em>。</p></div>
+
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s1">1. 架构概览</h2></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>系统采用分层设计，核心模块包括：</p></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul><li>采集层：WebRTC / OBS</li><li>传输层：RTC / RTMP</li><li>推理层：vLLM 集群</li></ul></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><blockquote><p>设计原则：<code>低延迟优先</code>，端到端 &lt; 200ms</p></blockquote></div>
+
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s2">2. 模块对比</h2></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+              <div class="table-tools"><span>＋行</span><span>＋列</span><span>✕行</span><span>✕列</span></div>
+              <table>
+                <thead><tr><th>模块</th><th>语言</th><th>延迟</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td>采集</td><td>C++</td><td>&lt;10ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
+                  <tr><td>编码</td><td>Rust</td><td>&lt;20ms</td><td><span class="badge ok">✅ 完成</span></td></tr>
+                  <tr><td>传输</td><td>Rust</td><td>&lt;30ms</td><td><span class="badge warn">⚠️ 调优中</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s3">3. 核心代码</h2></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h3 id="s31">3.1 推流管线</h3></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+              <div class="codeblock">
+                <div class="cb-head"><span class="cb-lang">Rust</span><div class="cb-actions"><span>复制</span><span>换行</span></div></div>
+                <pre contenteditable="true">fn push_frame(frame: &[u8]) -&gt; Result&lt;()&gt; {
+    encoder.encode(frame)?;
+    Ok(())
+}</pre>
+              </div>
+            </div>
+
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s4">4. 数据流</h2></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div>
+              <div class="mermaid-block" id="mmBlock">
+                <span class="mm-badge" id="mmEdit">✎ 编辑源码</span>
+                <svg viewBox="0 0 620 130" width="580" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8c959f"/></marker>
+                    <marker id="ar2" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8250df"/></marker>
+                  </defs>
+                  <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" text-anchor="middle">
+                    <g><rect x="8" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="46" y="63" fill="#0550ae">采集</text></g>
+                    <g><rect x="118" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="156" y="63" fill="#0550ae">编码</text></g>
+                    <g><rect x="228" y="42" width="88" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="272" y="63" fill="#0550ae">RTC 传输</text></g>
+                    <g><rect x="350" y="42" width="76" height="34" rx="6" fill="#ddf4ff" stroke="#54aeff"/><text x="388" y="63" fill="#0550ae">解码</text></g>
+                    <g><rect x="460" y="42" width="76" height="34" rx="6" fill="#dafbe1" stroke="#4ac26b"/><text x="498" y="63" fill="#1a7f37">渲染</text></g>
+                    <g><rect x="228" y="94" width="88" height="30" rx="6" fill="#fbefff" stroke="#c297ff"/><text x="272" y="113" fill="#8250df">AI 推理</text></g>
+                    <path d="M84 59 H114" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                    <path d="M194 59 H224" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                    <path d="M316 59 H346" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                    <path d="M426 59 H456" stroke="#8c959f" stroke-width="1.5" marker-end="url(#ar)"/>
+                    <path d="M272 76 V92" stroke="#8250df" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+                  </g>
+                </svg>
+                <div class="mermaid-edit" id="mmEditBox">
+                  <textarea id="mmSource">flowchart LR
+  A[采集] --> B[编码]
+  B --> C[RTC 传输]
+  C --> D[解码]
+  D --> E[渲染]
+  C -.-> F[AI 推理]</textarea>
+                  <div class="me-tip">Ctrl+Enter 或失焦后重新渲染（纯 Rust，无浏览器）</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><h2 id="s5">5. 待办事项</h2></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><ul class="task">
+              <li><input type="checkbox" checked> 音频 3A 集成</li>
+              <li><input type="checkbox"> AEC 双讲优化</li>
+              <li><input type="checkbox"> 弱网对抗</li>
+            </ul></div>
+            <div class="block"><div class="handle"><span>⠿</span><span>⌄</span></div><p>行内公式 <span class="formula"><i>E</i> = <i>m</i><sup>2</sup><i>c</i></span>，输入 <code># </code> 变标题、<code>- </code> 变列表——试试在下面空行输入：</p></div>
+            <div class="block"><p data-ph="在此输入…（空行占位提示，输入 # 空格试试标题）" contenteditable="true"></p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 源码模式（兜底） -->
+      <div class="source-mode" id="sourceMode">
+        <div class="src-wrap">
+          <div class="src-gutter" id="srcGutter"></div>
+          <div class="src-editor" id="srcEditor" contenteditable="true" spellcheck="false"><span class="tok-head"># 项目实时通信架构设计</span>
+
+这是一份**实时语音 AI 系统**的设计文档。所见即所得编辑——文字、样式直接呈现，*没有 Markdown 符号*。
+
+<span class="tok-head">## 1. 架构概览</span>
+
+- 采集层：WebRTC / OBS
+- 传输层：RTC / RTMP
+- 推理层：vLLM 集群
+
+> 设计原则：`低延迟优先`，端到端 < 200ms
+
+<span class="tok-head">## 2. 模块对比</span>
+
+| 模块 | 语言 | 延迟 | 状态 |
+|---|---|---|---|
+| 采集 | C++ | <10ms | ✅ 完成 |
+| 编码 | Rust | <20ms | ✅ 完成 |
+
+<span class="tok-head">## 3. 核心代码</span>
+
+```rust
+fn push_frame(frame: &[u8]) -> Result<()> { ... }
+```
+
+<span class="tok-head">## 4. 数据流</span>
+
+```mermaid
+flowchart LR
+  A[采集] --> B[编码]
+  B --> C[RTC 传输]
+```
+
+<span class="tok-head">## 5. 待办事项</span>
+
+- [x] 音频 3A 集成
+- [ ] AEC 双讲优化
+</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 状态栏 -->
+  <div class="statusbar">
+    <span><span class="status-dot"></span>已保存</span>
+    <span>行 <b id="statLine">1</b>，列 <b id="statCol">1</b></span>
+    <span>字数 <b id="statWords">286</b></span>
+    <span id="modeStatus" title="点击切换模式">✎ 所见即所得</span>
+    <span class="s-right">
+      <span>UTF-8</span><span>CRLF</span><span>⬡ Mermaid 纯 Rust 渲染</span><span>100%</span>
+    </span>
+  </div>
+</div>
+
+<!-- 界面语言选择弹层（参考 OBS：59 种，重启生效） -->
+<div class="overlay" id="langOverlay">
+  <div class="lang-dialog">
+    <div class="lang-head">
+      <h3>界面语言 / Interface Language</h3>
+      <p>参考 OBS Studio，共 59 种界面语言。切换后重启 FireMarkdown 生效；首次启动自动匹配系统语言，未匹配到则用 English (US)。仅翻译界面文字，不翻译文档内容。</p>
+      <input class="lang-search" id="langSearch" placeholder="搜索语言 / Search language…" autocomplete="off">
+    </div>
+    <div class="lang-list" id="langList"></div>
+    <div class="lang-foot"><span class="dot"></span>带 <span class="rtl-tag">RTL</span> 的语言为从右到左布局（阿拉伯语/希伯来语/波斯语/乌尔都语/库尔德语）。</div>
+  </div>
+</div>
+
+<!-- ===== 设置对话框（Tools → 设置 / Ctrl+,） ===== -->
+<div class="overlay" id="settingsOverlay">
+  <div class="settings-dialog">
+    <div class="settings-head">
+      <div class="sh-title"><span class="sh-dot" id="settingsDot"></span><h3>设置 / Settings</h3></div>
+      <input class="setting-search" id="settingsSearch" placeholder="搜索设置项…" autocomplete="off">
+      <span class="sh-close" id="settingsClose" title="关闭">×</span>
+    </div>
+    <div class="settings-body">
+      <nav class="settings-nav" id="settingsNav">
+        <div class="settings-nav-item active" data-pane="general"><span class="ni">⚙</span>常规</div>
+        <div class="settings-nav-item" data-pane="appearance"><span class="ni">🎨</span>外观</div>
+        <div class="settings-nav-item" data-pane="editor"><span class="ni">✎</span>编辑器</div>
+        <div class="settings-nav-item" data-pane="markdown"><span class="ni">◇</span>Markdown 与渲染</div>
+        <div class="settings-nav-item" data-pane="files"><span class="ni">▤</span>文件与导出</div>
+        <div class="settings-nav-item" data-pane="hotkeys"><span class="ni">⌨</span>快捷键</div>
+        <div class="settings-nav-item" data-pane="advanced"><span class="ni">⚡</span>高级</div>
+        <div class="settings-nav-item" data-pane="about"><span class="ni">ⓘ</span>关于</div>
+      </nav>
+      <div class="settings-content" id="settingsContent">
+
+        <!-- 常规 -->
+        <div class="settings-pane active" data-pane="general">
+          <h4>语言与启动</h4>
+          <div class="srow" data-k="language"><div class="slabel">界面语言<span class="sdesc">参考 OBS 的 59 种语言；仅界面文字，不翻译文档内容</span></div><div class="sctrl"><button class="sbtn" id="langSettingValue" data-open-lang>简体中文 ▾</button><span class="rb">重启生效</span></div></div>
+          <div class="srow" data-k="startup"><div class="slabel">启动行为<span class="sdesc">下次启动时打开什么</span></div><div class="sctrl seg sm"><button class="active">继续上次会话</button><button>新建空白</button><button>显示欢迎页</button></div></div>
+          <h4>保存与备份</h4>
+          <div class="srow" data-k="autosave"><div class="slabel">自动保存<span class="sdesc">编辑中断时自动写入磁盘</span></div><div class="sctrl"><div class="switch on" data-k="autosave.on"></div><select class="ssel" data-k="autosave.interval"><option>15 秒</option><option selected>60 秒</option><option>2 分钟</option><option>5 分钟</option><option>关闭</option></select></div></div>
+          <div class="srow" data-k="backup"><div class="slabel">本地备份份数<span class="sdesc">崩溃恢复与版本时间线保留的历史版本</span></div><div class="sctrl"><select class="ssel" data-k="backup.count"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></div></div>
+          <div class="srow" data-k="workdir"><div class="slabel">默认工作目录<span class="sdesc">“打开/另存为” dialog 的初始目录</span></div><div class="sctrl"><input class="sinp" data-k="workdir.path" value="文档"><button class="sbtn">浏览…</button></div></div>
+          <h4>更新与配置</h4>
+          <div class="srow" data-k="update.check"><div class="slabel">启动时检查更新<span class="sdesc">从稳定通道获取版本信息</span></div><div class="sctrl"><div class="switch on" data-k="update.check.on"></div></div></div>
+          <div class="srow" data-k="update.channel"><div class="slabel">更新通道</div><div class="sctrl seg sm"><button class="active">稳定</button><button>预览</button></div></div>
+          <div class="srow" data-k="config"><div class="slabel">配置管理<span class="sdesc">导入/导出 settings.json，或恢复全部默认</span></div><div class="sctrl"><button class="sbtn" id="cfgImport">导入…</button><button class="sbtn" id="cfgExport">导出…</button><button class="sbtn" id="cfgReset">恢复默认…</button></div></div>
+        </div>
+
+        <!-- 外观 -->
+        <div class="settings-pane" data-pane="appearance">
+          <h4>主题与配色</h4>
+          <div class="srow" data-k="theme"><div class="slabel">主题<span class="sdesc">修改后立即生效</span></div><div class="sctrl seg sm" id="themeSeg"><button data-theme="light" class="active">浅色</button><button data-theme="dark">深色</button><button data-theme="system">跟随系统</button></div></div>
+          <div class="srow" data-k="accent"><div class="slabel">强调色<span class="sdesc">按钮、选中态与链接颜色</span></div><div class="sctrl swatches" id="accentSw"><i data-color="#2f6feb" class="active" style="background:#2f6feb"></i><i data-color="#0969da" style="background:#0969da"></i><i data-color="#8250df" style="background:#8250df"></i><i data-color="#1a7f37" style="background:#1a7f37"></i><i data-color="#bf4b28" style="background:#bf4b28"></i></div></div>
+          <h4>字体</h4>
+          <div class="srow" data-k="font.ui"><div class="slabel">界面字体</div><div class="sctrl"><select class="ssel" data-k="font.ui.v"><option selected>Segoe UI / 系统默认</option><option>Microsoft YaHei</option><option>PingFang SC</option></select></div></div>
+          <div class="srow" data-k="font.md"><div class="slabel">编辑区字体</div><div class="sctrl"><select class="ssel" data-k="font.md.v"><option selected>Segoe UI / Microsoft YaHei</option><option>Georgia / 宋体</option><option>系统默认</option></select></div></div>
+          <div class="srow" data-k="font.mono"><div class="slabel">等宽字体</div><div class="sctrl"><select class="ssel" data-k="font.mono.v"><option selected>Cascadia Code</option><option>JetBrains Mono</option><option>Consolas</option></select></div></div>
+          <div class="srow" data-k="font.size"><div class="slabel">正文字号</div><div class="sctrl"><select class="ssel" data-k="font.size.v"><option>14 px</option><option selected>15 px</option><option>16 px</option><option>17 px</option><option>18 px</option></select></div></div>
+          <div class="srow" data-k="font.lineheight"><div class="slabel">行高</div><div class="sctrl"><select class="ssel" data-k="font.lineheight.v"><option>1.6</option><option>1.7</option><option selected>1.8</option><option>2.0</option></select></div></div>
+          <h4>布局</h4>
+          <div class="srow" data-k="layout.width"><div class="slabel">文档最大宽度</div><div class="sctrl seg sm"><button>窄</button><button class="active">标准</button><button>宽</button><button>全宽</button></div></div>
+          <div class="srow" data-k="layout.zoom"><div class="slabel">界面缩放</div><div class="sctrl seg sm"><button class="active">100%</button><button>125%</button><button>150%</button></div></div>
+          <div class="srow" data-k="layout.menubar"><div class="slabel">显示菜单栏</div><div class="sctrl"><div class="switch on" data-k="layout.menubar.on"></div></div></div>
+          <div class="srow" data-k="layout.toolbar"><div class="slabel">显示工具栏</div><div class="sctrl"><div class="switch on" data-k="layout.toolbar.on"></div></div></div>
+          <div class="srow" data-k="layout.outline"><div class="slabel">显示标题大纲</div><div class="sctrl"><div class="switch on" data-k="layout.outline.on"></div></div></div>
+          <div class="srow" data-k="layout.status"><div class="slabel">显示状态栏</div><div class="sctrl"><div class="switch on" data-k="layout.status.on"></div></div></div>
+          <div class="srow" data-k="layout.handles"><div class="slabel">显示块手柄（拖拽/折叠）</div><div class="sctrl"><div class="switch on" data-k="layout.handles.on"></div></div></div>
+          <h4>中文排版</h4>
+          <div class="srow" data-k="cjk.space"><div class="slabel">中英文自动间距</div><div class="sctrl"><div class="switch on" data-k="cjk.space.on"></div></div></div>
+          <div class="srow" data-k="cjk.punct"><div class="slabel">中文标点挤压</div><div class="sctrl"><div class="switch on" data-k="cjk.punct.on"></div></div></div>
+        </div>
+
+        <!-- 编辑器 -->
+        <div class="settings-pane" data-pane="editor">
+          <h4>编辑模式</h4>
+          <div class="srow" data-k="editor.mode"><div class="slabel">默认视图<span class="sdesc">新打开的文档使用哪种模式</span></div><div class="sctrl seg sm"><button class="active">所见即所得</button><button>源码模式</button></div></div>
+          <h4>输入规则（Markdown 快捷键）</h4>
+          <div class="srow" data-k="rules.master"><div class="slabel">启用输入规则<span class="sdesc">输入标记后按空格自动转换为对应块</span></div><div class="sctrl"><div class="switch on" data-k="rules.master.on"></div></div></div>
+          <div class="srow" data-k="rules.heading"><div class="slabel">标题 <code>#</code> / 列表 <code>-</code> / 有序 <code>1.</code></div><div class="sctrl"><div class="switch on" data-k="rules.heading.on"></div><div class="switch on" data-k="rules.list.on"></div><div class="switch on" data-k="rules.ordered.on"></div></div></div>
+          <div class="srow" data-k="rules.quote"><div class="slabel">引用 <code>&gt;</code> / 代码块 <code>```</code> / 分割线 <code>---</code></div><div class="sctrl"><div class="switch on" data-k="rules.quote.on"></div><div class="switch on" data-k="rules.code.on"></div><div class="switch on" data-k="rules.hr.on"></div></div></div>
+          <div class="srow" data-k="rules.task"><div class="slabel">任务列表 <code>[]</code> / 粗体 <code>**</code> / 删除线 <code>~~</code></div><div class="sctrl"><div class="switch on" data-k="rules.task.on"></div><div class="switch on" data-k="rules.strong.on"></div><div class="switch on" data-k="rules.strike.on"></div></div></div>
+          <h4>编辑行为</h4>
+          <div class="srow" data-k="editor.tab"><div class="slabel">Tab 宽度</div><div class="sctrl"><select class="ssel" data-k="editor.tab.v"><option>2</option><option selected>4</option><option>8</option></select></div></div>
+          <div class="srow" data-k="editor.spacetab"><div class="slabel">空格代替 Tab</div><div class="sctrl"><div class="switch" data-k="editor.spacetab.on"></div></div></div>
+          <div class="srow" data-k="editor.wrap"><div class="slabel">软换行</div><div class="sctrl"><div class="switch on" data-k="editor.wrap.on"></div></div></div>
+          <div class="srow" data-k="editor.pair"><div class="slabel">自动配对括号 / 链接</div><div class="sctrl"><div class="switch on" data-k="editor.pair.on"></div></div></div>
+          <div class="srow" data-k="editor.spell"><div class="slabel">拼写检查</div><div class="sctrl"><div class="switch" data-k="editor.spell.on"></div></div></div>
+          <div class="srow" data-k="editor.caret"><div class="slabel">光标样式</div><div class="sctrl seg sm"><button class="active">细线</button><button>块状</button><button>下划线</button></div></div>
+          <div class="srow" data-k="editor.fold"><div class="slabel">记住块折叠状态</div><div class="sctrl"><div class="switch on" data-k="editor.fold.on"></div></div></div>
+          <div class="srow" data-k="editor.drag"><div class="slabel">块拖拽排序</div><div class="sctrl"><div class="switch on" data-k="editor.drag.on"></div></div></div>
+        </div>
+
+        <!-- Markdown 与渲染 -->
+        <div class="settings-pane" data-pane="markdown">
+          <h4>语法支持</h4>
+          <div class="srow" data-k="md.dialect"><div class="slabel">Markdown 方言</div><div class="sctrl seg sm"><button>CommonMark</button><button class="active">GFM</button><button>扩展</button></div></div>
+          <div class="srow" data-k="md.table"><div class="slabel">表格 / 脚注</div><div class="sctrl"><div class="switch on" data-k="md.table.on"></div><div class="switch on" data-k="md.footnote.on"></div></div></div>
+          <div class="srow" data-k="md.strike"><div class="slabel">删除线 / 任务列表</div><div class="sctrl"><div class="switch on" data-k="md.strike.on"></div><div class="switch on" data-k="md.task.on"></div></div></div>
+          <div class="srow" data-k="md.autolink"><div class="slabel">自动链接 / 内联 HTML</div><div class="sctrl"><div class="switch on" data-k="md.autolink.on"></div><div class="switch on" data-k="md.html.on"></div></div></div>
+          <div class="srow" data-k="md.front"><div class="slabel">YAML front matter / 数学公式</div><div class="sctrl"><div class="switch on" data-k="md.front.on"></div><div class="switch on" data-k="md.math.on"></div></div></div>
+          <h4>代码与图片</h4>
+          <div class="srow" data-k="code.theme"><div class="slabel">代码高亮主题</div><div class="sctrl"><select class="ssel" data-k="code.theme.v"><option selected>GitHub Light / Dark（跟随主题）</option><option>One Dark</option><option>Dracula</option></select></div></div>
+          <div class="srow" data-k="code.rows"><div class="slabel">代码块行号 / 自动换行 / 复制按钮</div><div class="sctrl"><div class="switch" data-k="code.lines.on"></div><div class="switch on" data-k="code.wrap.on"></div><div class="switch on" data-k="code.copy.on"></div></div></div>
+          <div class="srow" data-k="img.width"><div class="slabel">图片最大宽度</div><div class="sctrl"><select class="ssel" data-k="img.width.v"><option>100%</option><option selected>900 px</option><option>原始尺寸</option></select></div></div>
+          <div class="srow" data-k="img.rel"><div class="slabel">图片使用相对路径</div><div class="sctrl"><div class="switch on" data-k="img.rel.on"></div></div></div>
+          <h4>Mermaid 图</h4>
+          <div class="srow" data-k="mm.engine"><div class="slabel">渲染引擎<span class="sdesc">纯 Rust，无 Node / WebView</span></div><div class="sctrl seg sm"><button class="active">merman</button><button>fermaid</button></div></div>
+          <div class="srow" data-k="mm.theme"><div class="slabel">图表主题</div><div class="sctrl seg sm"><button class="active">light</button><button>dark</button><button>neutral</button></div></div>
+          <div class="srow" data-k="mm.scale"><div class="slabel">图表缩放</div><div class="sctrl"><select class="ssel" data-k="mm.scale.v"><option>80%</option><option selected>100%</option><option>125%</option><option>150%</option></select></div></div>
+          <div class="srow" data-k="mm.cache"><div class="slabel">缓存上限</div><div class="sctrl"><select class="ssel" data-k="mm.cache.v"><option>32 张</option><option selected>64 张</option><option>128 张</option></select></div></div>
+          <h4>自定义样式</h4>
+          <div class="srow" data-k="md.css"><div class="slabel">自定义 CSS 路径<span class="sdesc">仅在渲染时覆盖主题 token</span></div><div class="sctrl"><input class="sinp" data-k="md.css.path" placeholder="未设置" value=""><button class="sbtn">浏览…</button></div></div>
+        </div>
+
+        <!-- 文件与导出 -->
+        <div class="settings-pane" data-pane="files">
+          <h4>文件</h4>
+          <div class="srow" data-k="file.enc"><div class="slabel">默认编码</div><div class="sctrl"><select class="ssel" data-k="file.enc.v"><option selected>UTF-8</option><option>UTF-8 BOM</option><option>GBK / 自动探测</option></select></div></div>
+          <div class="srow" data-k="file.eol"><div class="slabel">换行符</div><div class="sctrl seg sm"><button class="active">CRLF</button><button>LF</button><button>跟随系统</button></div></div>
+          <div class="srow" data-k="file.assoc"><div class="slabel">文件关联<span class="sdesc">注册后资源管理器双击即可打开，右键也有“用烈火Markdown打开”</span></div><div class="sctrl"><div class="switch on" data-k="file.assoc.md"></div><div class="switch on" data-k="file.assoc.markdown"></div><div class="switch on" data-k="file.assoc.txt"></div><button class="sbtn" id="assocApply">应用到系统</button></div></div>
+          <div class="srow" data-k="file.ctx"><div class="slabel">资源管理器右键菜单</div><div class="sctrl"><div class="switch on" data-k="file.ctx.on"></div></div></div>
+          <h4>图片资源</h4>
+          <div class="srow" data-k="img.dir"><div class="slabel">粘贴/拖入图片保存目录</div><div class="sctrl"><input class="sinp" data-k="img.dir.path" value="assets/"><button class="sbtn">浏览…</button></div></div>
+          <div class="srow" data-k="img.name"><div class="slabel">图片命名规则</div><div class="sctrl"><select class="ssel" data-k="img.name.v"><option selected>时间戳</option><option>UUID</option><option>原文件名</option></select></div></div>
+          <h4>导出</h4>
+          <div class="srow" data-k="exp.html"><div class="slabel">HTML 模板</div><div class="sctrl"><select class="ssel" data-k="exp.html.v"><option selected>GitHub 风格（自包含）</option><option>简洁打印</option><option>自定义…</option></select></div></div>
+          <div class="srow" data-k="exp.self"><div class="slabel">导出时内嵌图片与样式</div><div class="sctrl"><div class="switch on" data-k="exp.self.on"></div></div></div>
+          <div class="srow" data-k="exp.pdf"><div class="slabel">PDF 纸张 / 页边距</div><div class="sctrl"><select class="ssel" data-k="exp.pdf.paper"><option selected>A4</option><option>Letter</option></select><select class="ssel" data-k="exp.pdf.margin"><option>窄</option><option selected>标准</option><option>宽</option></select></div></div>
+          <div class="srow" data-k="exp.png"><div class="slabel">长图宽度 / 缩放</div><div class="sctrl"><select class="ssel" data-k="exp.png.width"><option>1080 px</option><option selected>1440 px</option><option>1920 px</option></select><select class="ssel" data-k="exp.png.scale"><option selected>2x</option><option>1x</option><option>3x</option></select></div></div>
+        </div>
+
+        <!-- 快捷键 -->
+        <div class="settings-pane" data-pane="hotkeys">
+          <h4>快捷键（点击按键即可录制，自动检测冲突）</h4>
+          <table class="hk-table">
+            <thead><tr><th style="width:44%">命令</th><th style="width:36%">按键</th><th>操作</th></tr></thead>
+            <tbody id="hkBody">
+              <tr><td>保存</td><td><span class="hk-key">Ctrl+S</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>另存为</td><td><span class="hk-key">Ctrl+Shift+S</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>查找 / 替换</td><td><span class="hk-key">Ctrl+F / Ctrl+H</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>切换源码模式</td><td><span class="hk-key">Ctrl+/</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>打开设置</td><td><span class="hk-key">Ctrl+,</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>标题 H1 / H2 / H3</td><td><span class="hk-key">Ctrl+Alt+1/2/3</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>全局热键：唤起窗口</td><td><span class="hk-key">Ctrl+Alt+M</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+              <tr><td>专注模式</td><td><span class="hk-key">F11</span></td><td><span class="hk-edit">编辑 · 恢复默认</span></td></tr>
+            </tbody>
+          </table>
+          <div class="srow"><div class="slabel">冲突检测<span class="sdesc">录制到已被占用的组合键时会提示并拒绝保存</span></div><div class="sctrl"><span style="font-size:11px;color:var(--success)">✓ 当前无冲突</span></div></div>
+          <div class="srow"><div class="slabel">全局热键被占用<span class="sdesc">若 Ctrl+Alt+M 被其它软件占用，可在此更换</span></div><div class="sctrl"><button class="sbtn" id="hkGlobal">重新录制…</button></div></div>
+        </div>
+
+        <!-- 高级 -->
+        <div class="settings-pane" data-pane="advanced">
+          <h4>性能</h4>
+          <div class="srow" data-k="adv.mmcache"><div class="slabel">Mermaid 渲染缓存（LRU）</div><div class="sctrl"><select class="ssel" data-k="adv.mmcache.v"><option>32 张</option><option selected>64 张</option><option>128 张</option></select><button class="sbtn" data-act="清理缓存">立即清理</button></div></div>
+          <div class="srow" data-k="adv.virtual"><div class="slabel">大文档虚拟化阈值</div><div class="sctrl"><select class="ssel" data-k="adv.virtual.v"><option>512 KB</option><option selected>1 MB</option><option>2 MB</option></select></div></div>
+          <h4>日志</h4>
+          <div class="srow" data-k="adv.loglevel"><div class="slabel">日志级别</div><div class="sctrl"><select class="ssel" data-k="adv.loglevel.v"><option>ERROR</option><option>WARN</option><option selected>INFO</option><option>DEBUG</option></select></div></div>
+          <div class="srow" data-k="adv.logdir"><div class="slabel">日志目录<span class="sdesc">单文件 1 MiB，滚动保留 10 个</span></div><div class="sctrl"><input class="sinp" data-k="adv.logdir.path" value="%APPDATA%\FireMarkdown\logs\"><button class="sbtn">浏览…</button></div></div>
+          <h4>其他</h4>
+          <div class="srow" data-k="adv.crash"><div class="slabel">崩溃恢复</div><div class="sctrl"><div class="switch on" data-k="adv.crash.on"></div></div></div>
+          <div class="srow" data-k="adv.dev"><div class="slabel">开发者选项<span class="sdesc">源码模式显示块 ID 与调试信息</span></div><div class="sctrl"><div class="switch" data-k="adv.dev.on"></div></div></div>
+        </div>
+
+        <!-- 关于 -->
+        <div class="settings-pane" data-pane="about">
+          <div class="about-box">
+            <div class="about-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#2f6feb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></div>
+            <div><div class="ab-title">烈火Markdown / FireMarkdown</div><div class="ab-sub">v0.1.0 · build 2026-12-18 · 纯 Rust / GPUI，无 WebView</div></div>
+          </div>
+          <div class="srow"><div class="slabel">许可证与开源组件</div><div class="sctrl"><button class="sbtn" data-act="开源许可">查看…</button></div></div>
+          <div class="srow"><div class="slabel">配置目录</div><div class="sctrl"><input class="sinp" value="%APPDATA%\FireMarkdown\" readonly><button class="sbtn" id="openCfgDir">打开</button></div></div>
+          <div class="srow"><div class="slabel">检查更新</div><div class="sctrl"><button class="sbtn" data-act="检查更新">立即检查…</button></div></div>
+          <div class="srow"><div class="slabel">官网 / 反馈</div><div class="sctrl"><button class="sbtn" data-act="反馈">反馈问题…</button></div></div>
+        </div>
+
+      </div>
+    </div>
+    <div class="settings-foot">
+      <span class="sf-tip" id="restartTip" style="display:none">🔄 有 0 项更改将在重启后生效</span>
+      <button class="btn" id="settingsResetAll">恢复默认</button>
+      <button class="btn" id="settingsCancel">取消</button>
+      <button class="btn" id="settingsApply">应用</button>
+      <button class="btn primary" id="settingsOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 标签页右键菜单（文案走 i18n：tab.copyFullPath / tab.copyName） -->
+<div class="tabctx" id="tabCtx">
+  <div class="ctx-item" data-copy="fullpath"><span class="ci-icon">⌁</span><span class="ci-text">复制完整路径</span></div>
+  <div class="ctx-item" data-copy="name"><span class="ci-icon">▤</span><span class="ci-text">复制文件名</span></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const roots = $$('.menu-root');
+  function closeMenus(){ roots.forEach(r => r.classList.remove('open')); }
+  roots.forEach(r => r.querySelector('.menu-label').addEventListener('click', e => {
+    e.stopPropagation(); const willOpen = !r.classList.contains('open'); closeMenus();
+    if (willOpen) r.classList.add('open');
+  }));
+  document.addEventListener('click', closeMenus);
+
+  let toastTimer;
+  function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1600); }
+
+  /* ============ 标签页右键菜单：Copy Full Path / Copy Name ============ */
+  const tabCtx = $('#tabCtx');
+  let ctxTab = null; // 被右键的标签元素
+  function openTabCtx(x, y, tab){
+    ctxTab = tab;
+    const hasPath = !!(tab && tab.dataset.path); // 未保存/无路径的标签 → 两项置灰
+    tabCtx.querySelectorAll('[data-copy]').forEach(it=>it.classList.toggle('disabled', !hasPath));
+    tabCtx.classList.add('show');
+    const w = tabCtx.offsetWidth, h = tabCtx.offsetHeight;
+    tabCtx.style.left = Math.min(x, window.innerWidth  - w - 6) + 'px';
+    tabCtx.style.top  = Math.min(y, window.innerHeight - h - 6) + 'px';
+  }
+  function closeTabCtx(){ tabCtx.classList.remove('show'); ctxTab = null; }
+  document.querySelectorAll('.tab').forEach(tab=>{
+    tab.addEventListener('contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); openTabCtx(e.clientX, e.clientY, tab); });
+    tab.addEventListener('click', ()=>document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t===tab)));
+  });
+  tabCtx.addEventListener('click', e=>{
+    const item = e.target.closest('[data-copy]');
+    if (!item) return;
+    if (item.classList.contains('disabled')) return;
+    const text = item.dataset.copy==='fullpath' ? ctxTab.dataset.path : ctxTab.dataset.name;
+    copyText(text).then(ok => toast((ok ? '已复制：' : '复制失败：') + text));
+    closeTabCtx();
+  });
+  document.addEventListener('click', ()=>closeTabCtx());
+  window.addEventListener('resize', ()=>closeTabCtx());
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeTabCtx(); });
+  // 复制到剪贴板：优先 Clipboard API，file:// 下回退到隐藏 textarea + execCommand
+  function copyText(text){
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(()=>true, ()=>legacyCopy(text));
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text){
+    const ta=document.createElement('textarea'); ta.value=text;
+    ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta);
+    ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); return ok;
+  }
+
+  /* 界面语言：OBS 59 种（本地名 / 英文名 / 是否 RTL） */
+  const LANGS = [
+    ['Afrikaans','Afrikaans',0],['Shqip','Albanian',0],['العربية','Arabic (Saudi Arabia)',1],['Azərbaycanca','Azerbaijani',0],
+    ['Башҡортса','Bashkir',0],['Euskara','Basque',0],['বাংলা','Bengali',0],['Български','Bulgarian',0],['Català','Catalan',0],
+    ['简体中文','Chinese (Simplified)',0],['繁體中文','Chinese (Traditional)',0],['Hrvatski','Croatian',0],['Čeština','Czech',0],
+    ['Dansk','Danish',0],['Nederlands','Dutch (Netherlands)',0],['English (UK)','English (UK)',0],['English (US)','English (US)',0],
+    ['Eesti','Estonian',0],['فارسی','Farsi',1],['Filipino','Filipino',0],['Suomi','Finnish',0],['Français','French',0],
+    ['Gàidhlig','Gaelic (Scotland)',0],['Galego','Galician',0],['ქართული','Georgian',0],['Deutsch','German',0],['Ελληνικά','Greek',0],
+    ['עברית','Hebrew',1],['हिन्दी','Hindi',0],['Magyar','Hungarian',0],['Indonesia','Indonesian',0],['Italiano','Italian',0],
+    ['日本語','Japanese',0],['한국어','Korean',0],['Kurdî','Kurdish',1],['Lietuvių','Lithuanian',0],['Melayu','Malay',0],
+    ['Монгол','Mongolian',0],['Norsk bokmål','Norwegian (Bokmål)',0],['Norsk nynorsk','Norwegian (Nynorsk)',0],['Polski','Polish',0],
+    ['Português (Brasil)','Portuguese (Brazil)',0],['Português','Portuguese',0],['ਪੰਜਾਬੀ','Punjabi',0],['Română','Romanian',0],
+    ['Русский','Russian',0],['Српски','Serbian (Cyrillic)',0],['Srpski','Serbian (Latin)',0],['Slovenčina','Slovak',0],
+    ['Slovenščina','Slovene',0],['Español','Spanish',0],['Svenska','Swedish',0],['Tagalog','Tagalog',0],['தமிழ்','Tamil',0],
+    ['ไทย','Thai',0],['Türkçe','Turkish',0],['Українська','Ukrainian',0],['اردو','Urdu',1],['Tiếng Việt','Vietnamese',0]
+  ];
+  let currentLang = 'Chinese (Simplified)';
+  function renderLangs(filter){
+    const q = (filter||'').trim().toLowerCase();
+    const list = $('#langList');
+    list.innerHTML = LANGS.filter(l => !q || l[0].toLowerCase().includes(q) || l[1].toLowerCase().includes(q))
+      .map(l => `<div class="lang-item" data-lang="${l[1]}">
+        <span class="native">${l[0]}</span><span class="en">${l[1]}</span>
+        ${l[2] ? '<span class="rtl-tag">RTL</span>' : ''}
+        ${l[1]===currentLang ? '<span class="sel">✓</span>' : ''}</div>`).join('');
+    list.querySelectorAll('.lang-item').forEach(el => el.addEventListener('click', () => {
+      currentLang = el.dataset.lang; renderLangs($('#langSearch').value);
+      $('#langOverlay').classList.remove('show');
+      toast('界面语言已设为 ' + currentLang + '（重启生效）');
+    }));
+  }
+  function openLangs(){ renderLangs(''); $('#langSearch').value=''; $('#langOverlay').classList.add('show'); $('#langSearch').focus(); }
+  $('#langSearch').addEventListener('input', e => renderLangs(e.target.value));
+  $('#langOverlay').addEventListener('click', e => { if (e.target.id==='langOverlay') $('#langOverlay').classList.remove('show'); });
+
+  /* 所见即所得 / 源码 模式切换 */
+  function setMode(m){
+    const wysiwyg = m === 'wysiwyg';
+    $('#sourceMode').classList.toggle('show', !wysiwyg);
+    $$('.canvas-scroll').forEach(el => el.style.display = wysiwyg ? '' : 'none');
+    $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+    $('#modeLabel').textContent = wysiwyg ? '所见即所得' : '源码模式';
+    $('#modeStatus').textContent = wysiwyg ? '✎ 所见即所得' : '‹/› 源码模式';
+    toast(wysiwyg ? '所见即所得：直接编辑排版内容' : '源码模式：查看/编辑 Markdown 原文');
+  }
+  $$('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('#modeStatus').addEventListener('click', () => setMode($('#sourceMode').classList.contains('show') ? 'wysiwyg' : 'source'));
+
+  /* 主题 */
+  function setTheme(t){ document.documentElement.dataset.theme = t; toast('主题：' + (t==='dark'?'深色':'浅色')); }
+  $('#themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+  $('#langBtn').addEventListener('click', openLangs);
+
+  /* 大纲 */
+  const tocTargets = ['', 's1','s2','s3','s31','s4','s5'];
+  $$('.toc-item').forEach((el,i)=> el.addEventListener('click', ()=>{
+    const target = document.getElementById(tocTargets[i]);
+    if (target) target.scrollIntoView({behavior:'smooth', block:'start'});
+    $$('.toc-item').forEach(x=>x.style.color=''); el.style.color='var(--accent-text)';
+  }));
+
+  /* 工具栏：作用于选中内容（WYSIWYG 直接格式化） */
+  const tags = { '粗体':'strong', '斜体':'em', '删除线':'del', '高亮':'mark', '行内代码':'code' };
+  function wrapSelection(tag){
+    const sel = window.getSelection();
+    if (!sel || !sel.isCollapsed) {
+      if (sel && sel.rangeCount) {
+        const text = sel.toString();
+        if (text) {
+          const el = document.createElement(tag); el.textContent = text;
+          sel.getRangeAt(0).deleteContents(); sel.getRangeAt(0).insertNode(el);
+          toast('已应用：' + tag); return;
+        }
+      }
+    }
+    toast('选中文字后点击「' + tag + '」即可格式化（演示）');
+  }
+  function applyAction(act){
+    if (act==='浅色'||act==='深色'){ setTheme(act==='深色'?'dark':'light'); return; }
+    if (act==='大纲'){ $('#sidebar').classList.toggle('collapsed'); toast('标题大纲开关'); return; }
+    if (act==='wysiwyg'||act==='source'){ setMode(act); return; }
+    if (act==='语言'){ openLangs(); return; }
+    if (act==='设置'){ openSettings(); return; }
+    if (act==='快捷键设置'){ openSettings(); switchPane('hotkeys'); return; }
+    if (act==='清理缓存'||act==='检查更新'||act==='开源许可'||act==='反馈'){ toast(act + '（设计稿演示）'); return; }
+    if (act==='专注'){ toast('专注模式：隐藏侧栏与工具栏（演示）'); return; }
+    if (tags[act]){ wrapSelection(tags[act]); return; }
+    if (act==='H1'||act==='H2'||act==='H3'||act==='heading'){
+      const sel=window.getSelection(); let node = sel && sel.anchorNode;
+      while (node && node !== $('#doc') && node.nodeType===1 && !/^H[1-3]$/.test(node.tagName)) node = node.parentElement;
+      if (node && /^H[1-3]$/.test(node.tagName)) {
+        const lvl = (act==='H1'||act==='H2'||act==='H3') ? act[1] : '2';
+        const h = document.createElement('H'+lvl); h.id=node.id; h.textContent=node.textContent;
+        node.replaceWith(h); toast('标题级别 → H'+lvl); return;
+      }
+      toast('把光标放在标题上再点 H1/H2/H3（演示）'); return;
+    }
+    toast(act + '（设计稿演示，实施时调用内核命令）');
+  }
+  $$('.menu-item[data-act]').forEach(el => el.addEventListener('click', ()=>{ closeMenus(); applyAction(el.dataset.act); }));
+  $$('.tb-btn[data-act]').forEach(el => el.addEventListener('click', ()=> applyAction(el.dataset.act)));
+  /* 设置对话框内的 data-act 按钮（检查更新/清理缓存/反馈/开源许可）也走统一动作分发 */
+  $('#settingsOverlay').addEventListener('click', e=>{
+    const a = e.target.closest('[data-act]');
+    if (a) applyAction(a.dataset.act);
+  });
+
+  /* Mermaid 源码编辑 */
+  $('#mmEdit').addEventListener('click', e => {
+    e.stopPropagation();
+    const box = $('#mmEditBox'); const opening = box.style.display !== 'block';
+    box.style.display = opening ? 'block' : 'none';
+    $('#mmEdit').textContent = opening ? '✓ 完成' : '✎ 编辑源码';
+    if (opening) $('#mmSource').focus();
+  });
+  $('#mmSource').addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'Enter'){ $('#mmEditBox').style.display='none'; $('#mmEdit').textContent='✎ 编辑源码'; toast('Mermaid 图已重新渲染'); }
+  });
+
+  /* 输入规则提示（演示） */
+  const doc = $('#doc');
+  doc.addEventListener('input', ()=>{
+    const txt = doc.innerText;
+    $('#statWords').textContent = txt.replace(/\s/g,'').length;
+  });
+
+  /* 源码 gutter */
+  const srcGutter = $('#srcGutter'), srcEditor = $('#srcEditor');
+  function updateSrcGutter(){
+    const n = srcEditor.innerText.split('\n').length;
+    if (srcGutter.childElementCount !== n) srcGutter.innerHTML = Array.from({length:n},(_,i)=>`<div>${i+1}</div>`).join('');
+  }
+  updateSrcGutter();
+  srcEditor.addEventListener('input', updateSrcGutter);
+
+  document.addEventListener('keydown', e => {
+    if (e.key==='F1'){ e.preventDefault(); toast('输入规则：# 标题 / - 列表 / [] 任务 / > 引用 / ``` 代码'); }
+    if ((e.ctrlKey||e.metaKey) && e.key==='/'){ e.preventDefault(); setMode($('#sourceMode').classList.contains('show')?'wysiwyg':'source'); }
+  });
+
+  /* ============ 设置对话框 ============ */
+  const rowsAll = () => $$('.settings-pane .srow[data-k]');
+  function rowControls(row){ return [...row.querySelectorAll('.switch[data-k], select.ssel[data-k], input.sinp[data-k]')]; }
+  function snapRow(row){
+    const seg = row.querySelector('.seg');
+    if (seg){ const bs=[...seg.querySelectorAll('button')]; return {t:'seg', i:bs.findIndex(b=>b.classList.contains('active'))}; }
+    if (row.querySelector('#accentSw')) return {t:'accent', v:row.querySelector('#accentSw i.active')?.dataset.color};
+    if (row.querySelector('#themeSeg')) return {t:'theme', v:row.querySelector('#themeSeg button.active')?.dataset.theme};
+    const langBtn = row.querySelector('[data-open-lang]');
+    if (langBtn) return {t:'text', v:langBtn.textContent};
+    const ctrls = rowControls(row);
+    if (ctrls.length) return {t:'ctrl', v:ctrls.map(c => c.classList.contains('switch') ? c.classList.contains('on') : (c.tagName==='SELECT' ? c.selectedIndex : c.value))};
+    return null;
+  }
+  function setRow(row, s){
+    if (!s) return;
+    const seg = row.querySelector('.seg');
+    if (seg && s.t==='seg'){ [...seg.querySelectorAll('button')].forEach((b,i)=>b.classList.toggle('active', i===s.i)); return; }
+    if (s.t==='accent'){ row.querySelectorAll('#accentSw i').forEach(i=>i.classList.toggle('active', i.dataset.color===s.v)); return; }
+    if (s.t==='theme'){ row.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('active', b.dataset.theme===s.v)); return; }
+    if (s.t==='text'){ const b=row.querySelector('[data-open-lang]'); if(b) b.textContent=s.v; return; }
+    if (s.t==='ctrl'){ const ctrls=rowControls(row); ctrls.forEach((c,i)=>{ const v=s.v[i]; if(c.classList.contains('switch')) c.classList.toggle('on', !!v); else if(c.tagName==='SELECT') c.selectedIndex=v; else c.value=v; }); }
+  }
+  const snapshot = () => { const o={}; rowsAll().forEach(r => o[r.dataset.k]=snapRow(r)); return o; };
+  const restore = o => rowsAll().forEach(r => setRow(r, o[r.dataset.k]));
+  let saved = null, defaults = null, hkDirty = false;
+  function refreshDirty(){
+    if (!saved) return;
+    const changed = rowsAll().filter(r => JSON.stringify(snapRow(r)) !== JSON.stringify(saved[r.dataset.k]));
+    $('#settingsDot').classList.toggle('show', changed.length>0 || hkDirty);
+    const restartCount = changed.filter(r => r.querySelector('.rb')).length;
+    const tip = $('#restartTip');
+    tip.style.display = restartCount ? '' : 'none';
+    tip.textContent = '🔄 有 ' + restartCount + ' 项更改将在重启后生效';
+  }
+  function switchPane(id){
+    $$('.settings-nav-item').forEach(n=>n.classList.toggle('active', n.dataset.pane===id));
+    $$('.settings-pane').forEach(p=>p.classList.toggle('active', p.dataset.pane===id));
+    $('#settingsContent').scrollTop = 0;
+  }
+  $$('.settings-nav-item').forEach(n=>n.addEventListener('click', ()=>switchPane(n.dataset.pane)));
+  function openSettings(){
+    if (!saved){ saved = snapshot(); defaults = JSON.parse(JSON.stringify(saved)); }
+    $('#settingsOverlay').classList.add('show'); refreshDirty();
+  }
+  function closeSettings(){ $('#settingsOverlay').classList.remove('show'); }
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#settingsClose').addEventListener('click', ()=>{ if($('#settingsDot').classList.contains('show') && !confirm('有未应用的更改，确定关闭并放弃？')) return; restore(saved); closeSettings(); });
+  $('#settingsOverlay').addEventListener('click', e=>{ if(e.target.id==='settingsOverlay') closeSettings(); });
+  function applySettings(){ saved = snapshot(); hkDirty=false; refreshDirty(); toast('设置已应用'); }
+  $('#settingsApply').addEventListener('click', applySettings);
+  $('#settingsOk').addEventListener('click', ()=>{ applySettings(); closeSettings(); });
+  $('#settingsCancel').addEventListener('click', ()=>{ restore(saved); closeSettings(); toast('已取消更改'); });
+  $('#settingsResetAll').addEventListener('click', ()=>{ if(confirm('恢复所有设置为默认值？')){ restore(defaults); refreshDirty(); toast('已恢复默认（点「应用」生效）'); } });
+  $('#cfgImport').addEventListener('click', ()=>toast('导入 settings.json（设计稿演示）'));
+  $('#cfgExport').addEventListener('click', ()=>toast('导出 settings.json（设计稿演示）'));
+  $('#cfgReset').addEventListener('click', ()=>{ if(confirm('恢复全部设置为默认值？')){ restore(defaults); refreshDirty(); toast('已恢复默认'); } });
+  $('#assocApply').addEventListener('click', ()=>toast('文件关联已写入 HKCU（设计稿演示）'));
+
+  /* 设置项交互：开关 / 分段 / 下拉 / 输入，统一走草稿刷新 */
+  $('#settingsContent').addEventListener('click', e=>{
+    const sw = e.target.closest('.switch[data-k]');
+    if (sw){ sw.classList.toggle('on'); refreshDirty(); return; }
+    const btn = e.target.closest('.seg button');
+    if (btn){ const seg=btn.parentElement; [...seg.querySelectorAll('button')].forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+      if (btn.dataset.theme){ document.documentElement.dataset.theme = btn.dataset.theme==='system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light') : btn.dataset.theme; }
+      refreshDirty(); return;
+    }
+    const c = e.target.closest('#accentSw i');
+    if (c){ $('#accentSw').querySelectorAll('i').forEach(i=>i.classList.remove('active')); c.classList.add('active'); refreshDirty(); return; }
+    if (e.target.closest('[data-open-lang]')){ openLangs(); return; }
+  });
+  $('#settingsContent').addEventListener('change', e=>{ if(e.target.matches('select.ssel[data-k], input.sinp[data-k]')) refreshDirty(); });
+
+  /* 设置页搜索 */
+  $('#settingsSearch').addEventListener('input', e=>{
+    const q=e.target.value.trim().toLowerCase();
+    let firstHit=null;
+    $$('.settings-pane').forEach(p=>{
+      let any=false;
+      p.querySelectorAll('.srow, table').forEach(r=>{ const hit=!q || r.textContent.toLowerCase().includes(q); r.classList.toggle('hidden',hit?false:true); if(hit && r.classList.contains('srow')) any=true; });
+      p.querySelectorAll('h4').forEach(h=>h.style.display=q?'none':'');
+      if(q && any && !firstHit) firstHit=p.dataset.pane;
+    });
+    if(q && firstHit) switchPane(firstHit);
+  });
+
+  /* 语言选择回写到设置页 */
+  const langValue = $('#langSettingValue');
+  const origLangRender = renderLangs;
+  renderLangs = function(filter){
+    origLangRender(filter);
+    $$('#langList .lang-item').forEach(el=>{
+      const newHandler = () => {
+        currentLang = el.dataset.lang;
+        const hit = LANGS.find(l=>l[1]===currentLang);
+        if (langValue && hit) langValue.textContent = hit[0] + ' ▾';
+        renderLangs($('#langSearch').value);
+        $('#langOverlay').classList.remove('show');
+        toast('界面语言已设为 ' + currentLang + '（重启生效）');
+        refreshDirty();
+      };
+      el.replaceWith(el.cloneNode(true));
+      $('#langList .lang-item[data-lang="'+el.dataset.lang+'"]').addEventListener('click', newHandler);
+    });
+  };
+
+  /* 快捷键录制（演示） */
+  let capturingKey = null;
+  function startCapture(btn){ capturingKey=btn; btn.textContent='请按组合键…'; toast('请按下新的组合键（演示）'); }
+  $$('#hkBody .hk-edit').forEach(el=>el.addEventListener('click', ()=>startCapture(el.closest('tr').querySelector('.hk-key'))));
+  $('#hkGlobal').addEventListener('click', ()=>toast('全局热键 Ctrl+Alt+M：点表格中的“编辑”即可录制（演示）'));
+  document.addEventListener('keydown', e=>{
+    if (e.key==='Escape' && $('#settingsOverlay').classList.contains('show')){ closeSettings(); return; }
+    if ((e.ctrlKey||e.metaKey) && e.key===','){ e.preventDefault(); openSettings(); return; }
+    if (capturingKey){
+      e.preventDefault();
+      const parts=[]; if(e.ctrlKey)parts.push('Ctrl'); if(e.altKey)parts.push('Alt'); if(e.shiftKey)parts.push('Shift');
+      let k=e.key; if(k===' ')k='Space'; parts.push(k.length===1?k.toUpperCase():k);
+      const combo=parts.join('+');
+      const dup=[...$$('#hkBody .hk-key')].some(x=>x!==capturingKey && x.textContent===combo);
+      if(dup){ toast('按键冲突：' + combo + ' 已被占用'); }
+      else { capturingKey.textContent=combo; hkDirty=true; refreshDirty(); toast('快捷键已改为 ' + combo); }
+      capturingKey=null;
+    }
+  }, true);
+})();
+</script>
+</body>
+</html>

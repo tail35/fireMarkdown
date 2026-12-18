@@ -1,0 +1,25 @@
+# ===== Rust 构建产物 =====
+/target/
+**/*.rlib
+**/*.d
+**/*.dll
+**/*.exe
+
+# ===== 中间产物（agents.md 约定：不提交 tmp） =====
+/tmp/
+
+# ===== 安装包输出产物（保留 installer/setup.iss 源码） =====
+/installer/output/
+
+# ===== 编辑器 / 系统文件 =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ===== 本地配置（如有敏感信息） =====
+*.local
